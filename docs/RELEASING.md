@@ -17,10 +17,10 @@ individual platform ZIPs plus one combined installable ZIP and SHA256SUMS.
 5. Merge the tested development branch into **`main`** and ensure main's CI passes.
 6. Publish one of two ways:
    - **From a local checkout:** tag the tested main commit with
-     `git tag v1.0.3`, then run `git push origin v1.0.3`.
+     `git tag v1.0.4`, then run `git push origin v1.0.4`.
    - **From GitHub Actions:** create a new commit on main with the exact
-     subject `release: publish v1.0.3`. The release job runs the full build
-     checks, creates `v1.0.3` on that verified commit, and publishes the
+     subject `release: publish v1.0.4`. The release job runs the full build
+     checks, creates `v1.0.4` on that verified commit, and dispatches a second workflow at that exact tag to build, attest and publish the
      release. Ordinary commits do not trigger publication. This works
      despite GitHub suppressing tag-triggered workflows for tags created
      with its built-in `GITHUB_TOKEN`.
@@ -34,14 +34,14 @@ individual platform ZIPs plus one combined installable ZIP and SHA256SUMS.
    - `expanded-quick-select-VERSION.zip` (combined installer)
    - Six `expanded-quick-select-VERSION-PLATFORM.zip` archives
    - `SHA256SUMS` listing all seven ZIPs.
+   - GitHub build provenance attestations for all seven ZIPs, generated in the tag workflow.
 
 The release workflow starts on a pushed `vX.Y.Z` or `vX.Y.Z-suffix` tag,
-or an exact matching `release: publish vX.Y.Z` commit on main. Other pushes
-and manual workflow runs **only** produce Actions artifacts.
+or a manual workflow dispatch at such a tag. An exact matching `release: publish vX.Y.Z` commit on main creates and dispatches the tag after verification. Other branch pushes and branch manual runs **only** produce Actions artifacts.
 A release requires a successful merge job, matching tag/manifest versions,
 a combined ZIP containing all six platform libraries, the expected MIT
 licence, and matching SHA-256 hashes. Release notes are generated automatically.
-Prerelease suffixes (for example `v1.0.3-rc.1`) are marked as prereleases.
+Prerelease suffixes (for example `v1.0.4-rc.1`) are marked as prereleases.
 
 Do **not** upload or replace release ZIPs manually: OpenRAC validates archives
 against the release's `SHA256SUMS`. If CI fails, fix the source on
