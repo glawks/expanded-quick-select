@@ -202,15 +202,20 @@ jobs:
             echo "Release $tag already exists; leaving it unchanged"
             exit 0
           fi
-          existing=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)
-          if [[ -n "$existing" ]]; then
-            if [[ "$existing" != "$GITHUB_SHA" ]]; then
-              echo "::error::$tag already points to another commit"
+          # A failed gh API lookup can emit a JSON error body to stdout.
+          # Inspect the exit status first and create a tag only for HTTP 404.
+          if existing=$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq '.object.sha' 2>"$RUNNER_TEMP/tag-lookup-error"); then
+            if [[ ! "$existing" =~ ^[0-9a-f]{40}$ || "$existing" != "$GITHUB_SHA" ]]; then
+              echo "::error::$tag already points to another commit or returned an unexpected SHA"
               exit 1
             fi
-          else
+          elif grep -q 'HTTP 404' "$RUNNER_TEMP/tag-lookup-error"; then
             gh api --method POST "repos/$GH_REPO/git/refs" \
               -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --silent
+          else
+            cat "$RUNNER_TEMP/tag-lookup-error" >&2
+            echo "::error::Unable to check release tag"
+            exit 1
           fi
           # GITHUB_TOKEN tag pushes do not start push workflows. Dispatch explicitly
           # at the tag to obtain the real refs/tags/... provenance.
