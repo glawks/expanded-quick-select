@@ -2,14 +2,17 @@
   "format": 2,
   "id": "expanded-quick-select",
   "name": "Expanded Quick Select",
-  "version": "1.0.4",
+  "version": "2.0.0",
   "author": "glawks",
-  "description": "Configurable 1-8 independently editable Quick Select weapon wheels for Ratchet & Clank 1.",
+  "description": "Up to eight independently editable Quick Select wheels for Ratchet & Clank and Going Commando (RAC2 NTSC-U v1.01). Optional cross-platform Weapon Wheel Pause integration for RAC1.",
   "type": "native",
-  "api": "1.13",
+  "api": "1.31",
   "games": {
     "rac1": [
       "pal",
+      "ntsc"
+    ],
+    "rac2": [
       "ntsc"
     ]
   },
@@ -26,7 +29,8 @@
     "rac1.save.restore",
     "rac1.save.new_game",
     "rac1.menu.quick_select.draw",
-    "rac1.menu.item_text.draw"
+    "rac1.menu.item_text.draw",
+    "rac2.item.give"
   ],
   "settings": [
     {
@@ -69,6 +73,75 @@
         }
       ],
       "description": "Number of Quick Select pages (1-8). Restart the game after changing."
+    },
+    {
+      "key": "rac2_layout_profile",
+      "name": "RAC2 layout profile",
+      "type": "choice",
+      "default": "auto",
+      "games": [
+        "rac2"
+      ],
+      "choices": [
+        {
+          "value": "auto",
+          "name": "Automatic (native save slot)"
+        },
+        {
+          "value": "1",
+          "name": "Manual profile 1"
+        },
+        {
+          "value": "2",
+          "name": "Manual profile 2"
+        },
+        {
+          "value": "3",
+          "name": "Manual profile 3"
+        },
+        {
+          "value": "4",
+          "name": "Manual profile 4"
+        }
+      ],
+      "description": "Automatically use the active save slot, falling back to native RAC2 memory-card state. Manual profiles override native detection when the host does not report a slot. Restart after changing."
+    },
+    {
+      "key": "rac2_editor_prev",
+      "name": "Editor previous page",
+      "type": "keybind",
+      "games": [
+        "rac2"
+      ],
+      "default": "KeyZ",
+      "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
+    },
+    {
+      "key": "rac2_editor_next",
+      "name": "Editor next page",
+      "type": "keybind",
+      "games": [
+        "rac2"
+      ],
+      "default": "KeyX",
+      "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
+    },
+    {
+      "key": "rac2_editor_clear",
+      "name": "Editor clear slot",
+      "type": "keybind",
+      "games": [
+        "rac2"
+      ],
+      "default": "Delete",
+      "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
+    },
+    {
+      "key": "debug_logging",
+      "name": "Diagnostic logging",
+      "type": "bool",
+      "default": false,
+      "description": "Enable verbose Quick Select diagnostics for troubleshooting. Restart after changing."
     }
   ],
   "license": "MIT",

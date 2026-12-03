@@ -7,8 +7,10 @@ name: Cross-platform build and release
 
 on:
   push:
-    branches: [development, main, android-dev]
+    branches: [development, main, android-dev, '2.0']
     tags: ["v*"]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -58,8 +60,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - name: Install Ninja
-        run: python -m pip install ninja
+      - name: Install build and font dependencies
+        run: python -m pip install ninja 'Pillow==12.3.0'
       - name: Set up MSVC
         if: runner.os == 'Windows'
         shell: pwsh
@@ -71,7 +73,10 @@ jobs:
       - name: Fetch and verify official OpenRAC Mod SDK
         run: echo "SDK=$(python tools/fetch_sdk.py)" >> "$GITHUB_ENV"
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.configure }}
+        run: |
+          TESTING=ON
+          if [ "${{ matrix.skip_tests }}" = "true" ]; then TESTING=OFF; fi
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING="$TESTING" ${{ matrix.configure }}
       - name: Compile
         run: cmake --build build --parallel
       - name: Run tests
@@ -84,10 +89,13 @@ jobs:
           python "$SDK/tools/package_mod.py" build/package/* -o dist
           ls -lh dist
           python - <<'PY'
-          import os
+          import os, zipfile
           from pathlib import Path
           archives = list(Path("dist").glob(f"*-{os.environ['PLATFORM']}.zip"))
           assert len(archives) == 1, f"Expected one archive for {os.environ['PLATFORM']}: {archives}"
+          with zipfile.ZipFile(archives[0]) as z:
+              assert {"LICENSE.Oxanium-OFL.txt", "LICENSE.font-generator-GPL-3.0.txt",
+                      "LICENSE.THIRD_PARTY_NOTICES.md"} <= set(z.namelist())
           print("Verified package:", archives[0])
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -264,19 +272,17 @@ jobs:
           sha = os.environ["GITHUB_SHA"]
           notes = f"""## Expanded Quick Select {tag}
 
-          Add 1–8 configurable eight-slot Quick Select wheels to Ratchet & Clank 1 in OpenRAC.
+          Add 1–8 independently editable eight-slot Quick Select wheels to Ratchet & Clank (PAL/NTSC-U) and Going Commando (NTSC-U v1.01).
 
-          **Install:** Add the combined `expanded-quick-select-{version}.zip` to the OpenRAC launcher's Mods tab, or install from this repository URL.
+          **Install:** Add the combined `expanded-quick-select-{version}.zip` to the OpenRAC launcher or install from this repository URL.
 
-          **Controls:** Hold Triangle and press L1/R1 to switch wheels. In the pause-menu Quick Select editor, use L2/R2. Choose 1–8 wheels in the mod's launcher settings (default: 2).
+          **New in 2.0.0:** Native RAC2 gameplay and pause editor, separate per-save layouts, automatic extra-wheel population in RAC2, keyboard/mouse editor controls, device-aware RAC2 hints, wheel-relative Oxanium RAC1 gameplay label, and platform-independent optional RAC1 Weapon Wheel Pause 2.0.1 integration via OpenRAC services.
 
-          **Release provenance:** GitHub Actions generates signed attestations for all release archives. No gameplay changes in v1.0.4.
+          **Controls:** L1/R1 in gameplay; L2/R2 in the editor. RAC2 keyboard editor: Z/X change pages, Delete clears the highlighted slot (configurable). Install and enable EQS in each supported game separately.
 
-          **Introduced in v1.0.3:** Optional read-only cross-mod compatibility API v1 to expose active Quick Select pages and native slots. HUD validation also recognises the known native Walloper/Revolverator carrier icon pair while preserving checks for other weapons. No save format, controls or page assignments were changed. Separate logical Revolverator bindings on secondary wheels and post-respawn custom icons remain unsupported.
+          **Requirements:** OpenRAC API 1.31+; API 1.41+ for the RAC1 Oxanium overlay, API 1.42+ for the optional service bridge. SDK 1.42.0 pinned for builds.
 
-          **Compatibility:** Windows NTSC-U and Android ARM64 have been confirmed working in-game. PAL and Linux/macOS still need in-game testing. All six native builds passed automated checks.
-
-          **Requirement:** OpenRAC native mod API 1.13 or later, for touch-control support.
+          **Compatibility:** Windows NTSC-U gameplay tested in both games; RAC2 PAL and NTSC-U v2 are not supported. Other platform packages are compiled but this release has not been gameplay-tested on every platform. As with any mod, backing up saves is recommended.
 
           This release was built from commit `{sha}` with OpenRAC Mod SDK `{sdk}`. The archives and `SHA256SUMS` are produced automatically by the official SDK packaging tools.
           """

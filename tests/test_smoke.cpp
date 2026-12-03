@@ -8,6 +8,6 @@
 
 int main() {
     using namespace expanded_quick_select;
-    assert(std::string_view(kModId) == "expanded-quick-select");
-    assert(std::string_view(kModVersion) == "1.0.4");
+    assert(std::string_view(kModId) == EQS_EXPECTED_ID);
+    assert(std::string_view(kModVersion) == EQS_EXPECTED_VERSION);
 }

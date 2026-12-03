@@ -1,5 +1,1 @@
-{
-  "version": "1.14.6",
-  "url": "https://github.com/OpenRAC/OpenRAC/releases/download/sdk-v1.14.6/openrac-mod-sdk-1.14.6.zip",
-  "sha256": "d10450b719a96f17744bb5cdf77db0817a5bd0bafe5e3bbeb45df0dbe2bdb6bc"
-}
+{"version": "1.42.0", "url": "https://github.com/OpenRAC/OpenRAC/releases/download/sdk-v1.42.0/openrac-mod-sdk-1.42.0.zip", "sha256": "f16093e5bc93a697be5a69bdf80c2cb87b9c8d8e2f0105af9d76cc0e8ee7bcf1"}
