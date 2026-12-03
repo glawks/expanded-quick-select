@@ -1,3 +1,5 @@
-# Oxanium wheel label and service test
+# Oxanium wheel label and service integration
 
-RAC1 gameplay uses the tested dev.15 wheel-relative 14-unit Oxanium label and 22-unit vertical offset. The Python atlas generator is adapted from Native+ by glawks (GPL-3.0-only, see LICENSE.font-generator-GPL-3.0.txt); the EQS C++ adapter remains MIT. Oxanium is SIL OFL 1.1; the verified upstream notice is packaged. SDK 1.42.0 is pinned. The runtime falls back to native text without the overlay image API. Weapon Wheel Pause owns its own label when its compatible service is active. The SDK service discovery is platform-independent; both mods must use the new service build for integration. Older runtime versions can use the standalone wheel.
+RAC1 uses a wheel-relative 14-unit Oxanium gameplay label with a 22-unit vertical offset. The Python atlas generator is GPL-3.0-only (see LICENSE.font-generator-GPL-3.0.txt); the native EQS adapter remains MIT. The Oxanium OFL notice is bundled. Runtime API 1.41+ enables image rendering; earlier runtimes fall back to native text.
+
+With OpenRAC API 1.42+ and compatible Weapon Wheel Pause 2.0.1, the two mods discover versioned services after loading. EQS owns assignments and Weapon Wheel Pause owns its own wheel and matching label. Both load orders were tested on Windows NTSC-U. Other operating systems still require gameplay testing.

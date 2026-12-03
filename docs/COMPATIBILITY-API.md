@@ -53,3 +53,7 @@ post-respawn ammo-capacity bug is independent and outside this release.
 The EQS automated build covers Windows x86-64, Linux x86-64/aarch64,
 macOS arm64/x86-64 and Android ARM64. Build success alone does not verify
 EQS's new interop on every operating system or RAC1 PAL.
+
+## EQS 2.0 wheel-owner service (RAC1)
+
+The read-only API above remains available. Separately, EQS provides `expanded-quick-select/wheel-page` version 1 and discovers `weapon-wheel-pause/eqs-wheel-owner` version 1 using OpenRAC API 1.42. See `include/expanded_quick_select/wheel_bridge.h`. Both services are discovered after mod loading. This replaces the old Windows DLL-only wheel bridge, not the read-only API. Both compatible mods are required for this optional integration; either works alone. Tested in both load orders on Windows NTSC-U; other platforms need in-game testing.

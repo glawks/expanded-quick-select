@@ -2,9 +2,9 @@
   "format": 2,
   "id": "expanded-quick-select",
   "name": "Expanded Quick Select",
-  "version": "2.0.0-dev.17",
+  "version": "2.0.0",
   "author": "glawks",
-  "description": "Development: RAC1 native wheel and optional SDK 1.42 Weapon Wheel Pause service bridge; experimental RAC2 prototype.",
+  "description": "Up to eight independently editable Quick Select wheels for Ratchet & Clank and Going Commando (RAC2 NTSC-U v1.01, opt-in). Optional cross-platform Weapon Wheel Pause integration for RAC1.",
   "type": "native",
   "api": "1.31",
   "games": {
@@ -76,13 +76,13 @@
     },
     {
       "key": "rac2_experimental",
-      "name": "Enable experimental RAC2 pages",
+      "name": "Enable RAC2 Quick Select pages (experimental)",
       "type": "bool",
       "default": false,
       "games": [
         "rac2"
       ],
-      "description": "NTSC-U development only: gameplay pages and experimental native pause-menu editor. Back up saves."
+      "description": "Enable gameplay pages and native Quick Select editor for Going Commando NTSC-U v1.01. Back up saves before enabling."
     },
     {
       "key": "rac2_layout_profile",
@@ -145,6 +145,13 @@
       ],
       "default": "Delete",
       "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
+    },
+    {
+      "key": "debug_logging",
+      "name": "Diagnostic logging",
+      "type": "bool",
+      "default": false,
+      "description": "Enable verbose Quick Select diagnostics for troubleshooting. Restart after changing."
     }
   ],
   "license": "MIT",

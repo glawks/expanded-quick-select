@@ -90,6 +90,20 @@ def verify(tag: str, dist: Path, root: Path) -> None:
                 raise ValueError(f"Missing {filename} in combined ZIP")
             if archive.read(filename) != (root / filename).read_bytes():
                 raise ValueError(f"Combined ZIP {filename} differs from repository")
+        for filename in ("LICENSE.Oxanium-OFL.txt", "LICENSE.font-generator-GPL-3.0.txt",
+                         "LICENSE.THIRD_PARTY_NOTICES.md"):
+            if filename not in files or not archive.read(filename):
+                raise ValueError(f"Missing or empty {filename} in combined ZIP")
+            for platform in PLATFORMS:
+                with zipfile.ZipFile(dist / f"{MOD_ID}-{version}-{platform}.zip") as single:
+                    if single.read(filename) != archive.read(filename):
+                        raise ValueError(f"{filename} differs in {platform} package")
+        if archive.read("LICENSE.font-generator-GPL-3.0.txt") != (root / "LICENSE.font-generator-GPL-3.0.txt").read_bytes():
+            raise ValueError("Font generator licence mismatch")
+        if archive.read("LICENSE.THIRD_PARTY_NOTICES.md") != (root / "THIRD_PARTY_NOTICES.md").read_bytes():
+            raise ValueError("Third-party notices mismatch")
+        if manifest.get("games") != {"rac1": ["pal", "ntsc"], "rac2": ["ntsc"]}:
+            raise ValueError("Unexpected supported game versions")
         actions = {a["id"]: a for a in
                    json.loads(archive.read("touch/quick-select.json"))["contexts"]["menu"]["actions"]}
         for name, button, icon, slot in (

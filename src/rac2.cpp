@@ -109,6 +109,7 @@ public:
         : mod(m), store(std::filesystem::path(m.data_dir()) / "rac2", kRac2MaxItemId),
           custom_store(std::filesystem::path(m.data_dir()) / "rac2" / "custom", kRac2MaxItemId),
           banks({}, kRac2MaxItemId) {
+        debug_logging = m.setting<bool>("debug_logging");
         const auto count = m.setting<std::string>("wheel_count");
         const auto profile = m.setting<std::string>("rac2_layout_profile");
         if (profile.size() == 1 && profile[0] >= '1' && profile[0] <= '4')
@@ -157,7 +158,7 @@ public:
         const auto previous_page = banks.active_page();
         if (triangle || !was_open) wheel.before_update(banks, triangle, l1, r1);
         if (previous_page != banks.active_page())
-            mod.info("RAC2: requested page " +
+            if (debug_logging) mod.info("RAC2: requested page " +
                      std::to_string(page_index(banks.active_page()) + 1));
         if ((triangle || was_open) && banks.wheel_open() &&
             banks.active_page() != Page::Primary) {
@@ -290,7 +291,7 @@ private:
         }
         if (source != last_editor_source) {
             last_editor_source = source;
-            mod.info("RAC2: pause source " + std::to_string(source) +
+            if (debug_logging) mod.info("RAC2: pause source " + std::to_string(source) +
                      " callbacks:" + callbacks + (matched ? " (Quick Select editor)" : ""));
         }
         // Native page is initialised once its widget count becomes nonzero.
@@ -339,7 +340,7 @@ private:
             if (last_save_slot >= 0) {
                 if (custom_store.save(last_save_slot, p, current)) {
                     dirty_pages[editor_page] = false;
-                    mod.info("RAC2: saved custom page " + std::to_string(editor_page + 1) +
+                    if (debug_logging) mod.info("RAC2: saved custom page " + std::to_string(editor_page + 1) +
                              " for layout key " + std::to_string(last_save_slot));
                 } else if (!warned_store) {
                     warned_store = true;
@@ -347,7 +348,7 @@ private:
                 }
             }
         }
-        mod.info("RAC2: captured custom editor page " + std::to_string(editor_page + 1));
+        if (debug_logging) mod.info("RAC2: captured custom editor page " + std::to_string(editor_page + 1));
     }
 
     void end_editor(const openrac_play_status& status, bool before_exit) {
@@ -366,7 +367,7 @@ private:
         editor_cache = 0;
         editor_page = 0;
         visible_page.store(0, std::memory_order_relaxed);
-        mod.info("RAC2: left Quick Select editor; primary restored");
+        if (debug_logging) mod.info("RAC2: left Quick Select editor; primary restored");
     }
 
     bool handle_editor(const openrac_play_status& status, std::uint16_t held,
@@ -402,7 +403,7 @@ private:
             editor_page = 0;
             banks.set_primary(initial);
             editor_previous = held;
-            mod.info("RAC2: native Quick Select editor entered");
+            if (debug_logging) mod.info("RAC2: native Quick Select editor entered");
         }
         if (status.loads != editor_loads || live_cache() != editor_cache) {
             end_editor(status, false);
@@ -425,7 +426,7 @@ private:
                 auto slots = banks.slots(page_at(next));
                 if (write_editor_slots(slots)) {
                     editor_page = next;
-                    mod.info("RAC2: editor page " + std::to_string(next + 1));
+                    if (debug_logging) mod.info("RAC2: editor page " + std::to_string(next + 1));
                 }
             }
             if (pressed & kSquare) {
@@ -480,14 +481,14 @@ private:
             closing = true;
             closing_frames = 0;
             logged_resume = false;
-            mod.info("RAC2: retaining page " +
+            if (debug_logging) mod.info("RAC2: retaining page " +
                      std::to_string(page_index(banks.active_page()) + 1) +
                      " until native wheel commit; close stamp " + std::to_string(stamp));
         }
         const bool committed = stamp != native_close_stamp;
         if (state == 0 && arg == 0 && !logged_resume) {
             logged_resume = true;
-            mod.info("RAC2: gameplay resumed before native wheel close; retaining extra page");
+            if (debug_logging) mod.info("RAC2: gameplay resumed before native wheel close; retaining extra page");
         }
         if (frame) ++closing_frames;
         if (committed || !wheel_or_fade || closing_frames >= kMaxClosingFrames) {
@@ -496,7 +497,7 @@ private:
                 const auto& page = banks.slots(banks.active_page());
                 const auto expected = selected >= 0 && selected < static_cast<int>(page.size())
                     ? page[static_cast<std::size_t>(selected)] : 0;
-                mod.info("RAC2: native wheel committed slot " + std::to_string(selected) +
+                if (debug_logging) mod.info("RAC2: native wheel committed slot " + std::to_string(selected) +
                          " on page " + std::to_string(page_index(banks.active_page()) + 1) +
                          "; expected item " + std::to_string(expected) +
                          "; pending item " +
@@ -560,7 +561,7 @@ private:
                 (state != last_game_state || arg != last_state_arg)) {
                 last_game_state = state;
                 last_state_arg = arg;
-                mod.info("RAC2: menu transition state=" + std::to_string(state) +
+                if (debug_logging) mod.info("RAC2: menu transition state=" + std::to_string(state) +
                          " arg=" + std::to_string(arg) +
                          (quick ? " (Quick Select)" : " (not Quick Select)"));
             }
@@ -604,14 +605,14 @@ private:
                     ids += " " + std::to_string(id);
             }
             if (!ids.empty() || !warned_inventory)
-                mod.info("RAC2: eligible owned list IDs:" + (ids.empty() ? std::string(" (none)") : ids));
+                if (debug_logging) mod.info("RAC2: eligible owned list IDs:" + (ids.empty() ? std::string(" (none)") : ids));
             // Retry logging when the inventory becomes available after loading.
             logged_inventory = !ids.empty();
             if (!logged_inventory && !warned_inventory) {
                 warned_inventory = true;
                 std::string raw;
                 for (auto entry : order) raw += " " + std::to_string(entry);
-                mod.info("RAC2: initial raw inventory list:" + raw);
+                if (debug_logging) mod.info("RAC2: initial raw inventory list:" + raw);
             }
         }
         const auto changed = rac2_inventory::fill_owned_pages(banks, order, eligible, customised);
@@ -619,7 +620,7 @@ private:
             if (changed[p]) {
                 dirty_pages[p] = true;
                 const auto& slots = banks.slots(page_at(p));
-                mod.info("RAC2: populated wheel " + std::to_string(p + 1) + " with " +
+                if (debug_logging) mod.info("RAC2: populated wheel " + std::to_string(p + 1) + " with " +
                          std::to_string(std::count_if(slots.begin(), slots.end(),
                              [](auto item) { return item != 0; })) + " items");
             }
@@ -627,7 +628,7 @@ private:
             auto& destination = customised[p] ? custom_store : store;
             if (destination.save(last_save_slot, page_at(p), banks.slots(page_at(p)))) {
                 dirty_pages[p] = false;
-                mod.info("RAC2: saved populated extra wheel " + std::to_string(p + 1));
+                if (debug_logging) mod.info("RAC2: saved populated extra wheel " + std::to_string(p + 1));
             } else if (!warned_store) {
                 warned_store = true;
                 mod.warn("RAC2: could not save extra wheel; will retry");
@@ -658,7 +659,7 @@ private:
         const int native_slot = native_save_slot();
         const int slot = rac2_save_slot::choose(host_slot, manual_profile, native_slot);
         if (slot == last_save_slot) return;
-        mod.info("RAC2: layout key change " + std::to_string(last_save_slot) + " -> " +
+        if (debug_logging) mod.info("RAC2: layout key change " + std::to_string(last_save_slot) + " -> " +
                  std::to_string(slot) + " (host=" + std::to_string(host_slot) +
                  ", native=" + std::to_string(native_slot) + ")");
         // Retry any failed writes against the OLD key before discarding it.
@@ -796,7 +797,7 @@ private:
         mem.write(cache_addr, replacement);
         projection_active = true;
         if (warned_cache || !logged_projection) {
-            mod.info("RAC2: native HUD cache matched at " + std::to_string(cache_addr) +
+            if (debug_logging) mod.info("RAC2: native HUD cache matched at " + std::to_string(cache_addr) +
                      "; extra pages available");
             warned_cache = false;
             logged_projection = true;
@@ -831,6 +832,7 @@ private:
     SlotStore store;
     SlotStore custom_store;
     Banks banks;
+    bool debug_logging = false;
     KeyBindings editor_left, editor_right, editor_clear;
     int manual_profile = -1;
     bool editor_active = false, editor_exiting = false, editor_warned = false;
@@ -868,9 +870,9 @@ void load_rac2(openrac::Mod& mod) {
     if (mod.version() != "ntsc")
         throw openrac::Error("RAC2 experimental support is currently NTSC-U v1.01 only");
     if (!mod.has_overlay_phases())
-        throw openrac::Error("RAC2 dev build requires OpenRAC mod API 1.31+");
+        throw openrac::Error("RAC2 requires OpenRAC mod API 1.31+");
     if (!mod.setting<bool>("rac2_experimental")) {
-        mod.info("Expanded Quick Select RAC2 prototype is disabled; enable experimental RAC2 pages to test");
+        mod.info("Expanded Quick Select RAC2 disabled; enable RAC2 Quick Select pages in mod settings");
         return;
     }
     runtime = std::make_unique<Runtime>(mod);
@@ -889,6 +891,6 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.warn("RAC2 NTSC-U Quick Select gameplay tested; native pause editor experimental");
+    mod.info("Expanded Quick Select 2.0.0: RAC2 NTSC-U Quick Select enabled (experimental)");
 }
 } // namespace expanded_quick_select

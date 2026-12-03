@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(expanded_quick_select LANGUAGES C CXX)
+project(expanded_quick_select VERSION 2.0.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -46,7 +46,7 @@ if(BUILD_TESTING)
     add_test(NAME service_abi COMMAND test_service_abi)
 endif()
 
-option(BUILD_OPENRAC_MOD "Build the native OpenRAC plugin (requires Mod SDK 1.11+)" ON)
+option(BUILD_OPENRAC_MOD "Build the native OpenRAC plugin (requires Mod SDK 1.42+)" ON)
 if(BUILD_OPENRAC_MOD)
     if(NOT OpenRACMod_DIR)
         if(DEFINED OPENRAC_SDK)
@@ -57,7 +57,7 @@ if(BUILD_OPENRAC_MOD)
             set(OpenRACMod_DIR "${CMAKE_CURRENT_SOURCE_DIR}/.sdk/openrac-mod-sdk-${sdk_version}/cmake")
         endif()
     endif()
-    # CMake package version is 1.0; manifest/API require runtime 1.13+.
+    # Build against SDK 1.42. Runtime services and image overlays are optional.
     find_package(OpenRACMod 1.42 REQUIRED)
     openrac_add_mod(expanded_quick_select
         MANIFEST openrac-mod.json
@@ -75,6 +75,10 @@ if(BUILD_OPENRAC_MOD)
     target_include_directories(expanded_quick_select PRIVATE "${FONT_DIR}")
     get_target_property(eqs_package expanded_quick_select OPENRAC_MOD_PACKAGE_DIR)
     configure_file("${FONT_DIR}/oxanium-OFL.txt" "${eqs_package}/LICENSE.Oxanium-OFL.txt" COPYONLY)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/LICENSE.font-generator-GPL-3.0.txt"
+        "${eqs_package}/LICENSE.font-generator-GPL-3.0.txt" COPYONLY)
+    configure_file("${CMAKE_CURRENT_SOURCE_DIR}/THIRD_PARTY_NOTICES.md"
+        "${eqs_package}/LICENSE.THIRD_PARTY_NOTICES.md" COPYONLY)
 
     # openrac_add_mod copies only the plugin, manifest, README and LICENSE.
     # The SDK packager validates the manifest's "touch" assets in the

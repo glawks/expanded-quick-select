@@ -70,7 +70,7 @@ struct Runtime {
     void footer_note(const std::string& message) {
         if (footer_diagnostic == message) return;
         footer_diagnostic = message;
-        mod.info("Quick Select footer: " + message);
+        if (mod.setting<bool>("debug_logging")) mod.info("Quick Select footer: " + message);
     }
 
     openrac::gaddr exe(openrac::gaddr pal) const {
@@ -133,7 +133,7 @@ struct Runtime {
             ntsc ? "FUN_L00_00235a70" : "func_L00_00236400");
         if (!print || !position) {
             if (!hud_unavailable_logged) {
-                mod.warn("EQS dev.17: native wheel label functions unavailable");
+                mod.warn("EQS: native wheel label functions unavailable");
                 hud_unavailable_logged = true;
             }
             return;
@@ -164,7 +164,7 @@ struct Runtime {
         if (publish_label(x,y,fade)) {
             if (!hud_draw_logged && fade==8) {
                 hud_draw_logged=true;
-                mod.info("EQS dev.17: native wheel Oxanium overlay at " + std::to_string(x) + "," + std::to_string(y));
+                if (mod.setting<bool>("debug_logging")) mod.info("EQS: native wheel Oxanium overlay at " + std::to_string(x) + "," + std::to_string(y));
             }
             return;
         }
@@ -643,7 +643,7 @@ void load(openrac::Mod& mod) {
         // These send real shoulder presses, not simulated HUD clicks.
         r.mod.touch_hint("eqs_pages", r.banks.page_count() > 1);
         r.footer_diagnostic.clear();
-        r.mod.info("Quick Select footer: editor opened");
+        if (r.mod.setting<bool>("debug_logging")) r.mod.info("Quick Select footer: editor opened");
         return result;
     });
     mod.hook<openrac::rac1::Menu_ItemSlots_Update>([&r](auto original, std::uint32_t page) {
@@ -687,7 +687,7 @@ void load(openrac::Mod& mod) {
         r.reset(true);
     });
     mod.info("Expanded Quick Select: " + std::to_string(r.banks.page_count()) +
-             " wheel(s); L1/R1 gameplay, L2/R2 pause editor; wheel-relative Oxanium HUD (dev.17)");
+             " wheel(s); L1/R1 gameplay, L2/R2 pause editor; wheel-relative Oxanium HUD");
 }
 } // namespace
 
