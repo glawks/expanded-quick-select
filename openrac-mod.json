@@ -4,7 +4,7 @@
   "name": "Expanded Quick Select",
   "version": "2.0.0",
   "author": "glawks",
-  "description": "Up to eight independently editable Quick Select wheels for Ratchet & Clank and Going Commando (RAC2 NTSC-U v1.01, opt-in). Optional cross-platform Weapon Wheel Pause integration for RAC1.",
+  "description": "Up to eight independently editable Quick Select wheels for Ratchet & Clank and Going Commando (RAC2 NTSC-U v1.01). Optional cross-platform Weapon Wheel Pause integration for RAC1.",
   "type": "native",
   "api": "1.31",
   "games": {
@@ -73,16 +73,6 @@
         }
       ],
       "description": "Number of Quick Select pages (1-8). Restart the game after changing."
-    },
-    {
-      "key": "rac2_experimental",
-      "name": "Enable RAC2 Quick Select pages (experimental)",
-      "type": "bool",
-      "default": false,
-      "games": [
-        "rac2"
-      ],
-      "description": "Enable gameplay pages and native Quick Select editor for Going Commando NTSC-U v1.01. Back up saves before enabling."
     },
     {
       "key": "rac2_layout_profile",

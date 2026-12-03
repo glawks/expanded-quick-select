@@ -7,7 +7,7 @@ Adds up to **eight independently configurable eight-slot Quick Select wheels** (
 | Game | Disc versions | Status |
 | --- | --- | --- |
 | Ratchet & Clank | PAL, NTSC-U | Supported; Windows NTSC-U tested in-game |
-| Going Commando | NTSC-U v1.01 | Experimental, opt-in; Windows tested |
+| Going Commando | NTSC-U v1.01 | Supported; Windows tested |
 | Going Commando | PAL, NTSC-U v2 | Not supported |
 
 OpenRAC mod API **1.31+** is required. API 1.41+ enables the RAC1 Oxanium gameplay label; earlier supported runtimes use native text. API 1.42+ is required for optional cross-platform Weapon Wheel Pause integration.
@@ -16,7 +16,7 @@ OpenRAC mod API **1.31+** is required. API 1.41+ enables the RAC1 Oxanium gamepl
 
 1. Install the combined ZIP from [GitHub Releases](https://github.com/glawks/expanded-quick-select/releases) in the OpenRAC launcher, or install by repository URL: `https://github.com/glawks/expanded-quick-select`.
 2. Enable Expanded Quick Select in Mods.
-3. Set Weapon wheels to 1–8 (default 2). For RAC2, enable the experimental RAC2 Quick Select pages setting; back up your saves first.
+3. Set Weapon wheels to 1–8 (default 2). EQS activates automatically for the supported game in which it is installed and enabled. RAC1 and RAC2 are installed separately in OpenRAC.
 4. Restart the game after changing settings.
 
 The combined package includes Windows x86-64, Linux x86-64/ARM64, macOS ARM64/Intel and Android ARM64. OpenRAC selects the appropriate library.
@@ -50,7 +50,7 @@ Reducing the number of wheels does not erase hidden pages. Disabling the mod doe
 
 ## Troubleshooting
 
-Check the configured wheel count, game disc version and RAC2 enable setting, and restart the game. For missing assignments, verify the correct save slot/profile and that the mod-data folder is writable. For issue reports, enable **Diagnostic logging** and restart, reproduce the issue and attach the OpenRAC log; normal operation retains important service, restore and warning messages without verbose per-page traces.
+Check the configured wheel count, game disc version, and restart the game. For missing assignments, verify the correct save slot/profile and that the mod-data folder is writable. For issue reports, enable **Diagnostic logging** and restart, reproduce the issue and attach the OpenRAC log; normal operation retains important service, restore and warning messages without verbose per-page traces.
 
 ## Building and releases
 

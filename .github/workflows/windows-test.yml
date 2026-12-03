@@ -272,17 +272,17 @@ jobs:
           sha = os.environ["GITHUB_SHA"]
           notes = f"""## Expanded Quick Select {tag}
 
-          Add 1–8 independently editable eight-slot Quick Select wheels to Ratchet & Clank (PAL/NTSC-U) and Going Commando (NTSC-U v1.01, opt-in).
+          Add 1–8 independently editable eight-slot Quick Select wheels to Ratchet & Clank (PAL/NTSC-U) and Going Commando (NTSC-U v1.01).
 
           **Install:** Add the combined `expanded-quick-select-{version}.zip` to the OpenRAC launcher or install from this repository URL.
 
           **New in 2.0.0:** Native RAC2 gameplay and pause editor, separate per-save layouts, automatic extra-wheel population in RAC2, keyboard/mouse editor controls, device-aware RAC2 hints, wheel-relative Oxanium RAC1 gameplay label, and platform-independent optional RAC1 Weapon Wheel Pause 2.0.1 integration via OpenRAC services.
 
-          **Controls:** L1/R1 in gameplay; L2/R2 in the editor. RAC2 keyboard editor: Z/X change pages, Delete clears the highlighted slot (configurable). Enable RAC2 explicitly in the mod settings.
+          **Controls:** L1/R1 in gameplay; L2/R2 in the editor. RAC2 keyboard editor: Z/X change pages, Delete clears the highlighted slot (configurable). Install and enable EQS in each supported game separately.
 
           **Requirements:** OpenRAC API 1.31+; API 1.41+ for the RAC1 Oxanium overlay, API 1.42+ for the optional service bridge. SDK 1.42.0 pinned for builds.
 
-          **Compatibility:** Windows NTSC-U gameplay tested in both games; RAC2 PAL and NTSC-U v2 are not supported. Other platform packages are compiled but this release has not been gameplay-tested on every platform. Back up saves before using experimental RAC2 support.
+          **Compatibility:** Windows NTSC-U gameplay tested in both games; RAC2 PAL and NTSC-U v2 are not supported. Other platform packages are compiled but this release has not been gameplay-tested on every platform. As with any mod, backing up saves is recommended.
 
           This release was built from commit `{sha}` with OpenRAC Mod SDK `{sdk}`. The archives and `SHA256SUMS` are produced automatically by the official SDK packaging tools.
           """

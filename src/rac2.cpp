@@ -868,13 +868,9 @@ std::unique_ptr<Runtime> runtime;
 
 void load_rac2(openrac::Mod& mod) {
     if (mod.version() != "ntsc")
-        throw openrac::Error("RAC2 experimental support is currently NTSC-U v1.01 only");
+        throw openrac::Error("RAC2 support is currently NTSC-U v1.01 only");
     if (!mod.has_overlay_phases())
         throw openrac::Error("RAC2 requires OpenRAC mod API 1.31+");
-    if (!mod.setting<bool>("rac2_experimental")) {
-        mod.info("Expanded Quick Select RAC2 disabled; enable RAC2 Quick Select pages in mod settings");
-        return;
-    }
     runtime = std::make_unique<Runtime>(mod);
     Runtime& r = *runtime;
     mod.on_pad([&r](int port, std::uint8_t* report, int size) {
@@ -891,6 +887,6 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.0: RAC2 NTSC-U Quick Select enabled (experimental)");
+    mod.info("Expanded Quick Select 2.0.0: RAC2 NTSC-U Quick Select enabled");
 }
 } // namespace expanded_quick_select

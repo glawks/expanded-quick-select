@@ -50,7 +50,7 @@ tag from a different commit.
 
 ## Platform test status
 
-Windows NTSC-U is tested in-game for RAC1 and RAC2. Earlier RAC1 Android ARM64 versions were reported working with contextual touch buttons. The 2.0 release needs further non-Windows/PAL gameplay testing. RAC2 is opt-in and supports NTSC-U v1.01 only.
+Windows NTSC-U is tested in-game for RAC1 and RAC2. Earlier RAC1 Android ARM64 versions were reported working with contextual touch buttons. The 2.0 release needs further non-Windows/PAL gameplay testing. RAC2 supports NTSC-U v1.01 only and activates when installed and enabled for that game.
 Do not describe compilation alone as confirmed gameplay compatibility.
 
 ## Visibility
