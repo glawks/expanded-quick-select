@@ -2,7 +2,7 @@
   "format": 2,
   "id": "expanded-quick-select",
   "name": "Expanded Quick Select",
-  "version": "2.0.0-dev.16",
+  "version": "2.0.0-dev.17",
   "author": "glawks",
   "description": "Development: RAC1 native wheel and optional SDK 1.42 Weapon Wheel Pause service bridge; experimental RAC2 prototype.",
   "type": "native",
@@ -115,6 +115,36 @@
         }
       ],
       "description": "Automatically use the active save slot, falling back to native RAC2 memory-card state. Manual profiles override native detection when the host does not report a slot. Restart after changing."
+    },
+    {
+      "key": "rac2_editor_prev",
+      "name": "Editor previous page",
+      "type": "keybind",
+      "games": [
+        "rac2"
+      ],
+      "default": "KeyZ",
+      "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
+    },
+    {
+      "key": "rac2_editor_next",
+      "name": "Editor next page",
+      "type": "keybind",
+      "games": [
+        "rac2"
+      ],
+      "default": "KeyX",
+      "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
+    },
+    {
+      "key": "rac2_editor_clear",
+      "name": "Editor clear slot",
+      "type": "keybind",
+      "games": [
+        "rac2"
+      ],
+      "default": "Delete",
+      "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
     }
   ],
   "license": "MIT",

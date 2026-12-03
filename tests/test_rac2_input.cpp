@@ -1,5 +1,6 @@
 #include "expanded_quick_select/banks.hpp"
 #include "expanded_quick_select/rac2_input.hpp"
+#include "expanded_quick_select/rac2_keyboard.hpp"
 #include "expanded_quick_select/rac2_save_slot.hpp"
 #include "expanded_quick_select/rac2_close.hpp"
 #include "expanded_quick_select/rac2_inventory.hpp"
@@ -37,6 +38,15 @@ int main() {
     static_assert(!close::context(false, false, 0, 0));
     static_assert(!close::context(false, true, 2, 0));
     namespace ri = expanded_quick_select::rac2_input;
+    namespace kb = expanded_quick_select::rac2_keyboard;
+    assert(kb::editor_buttons(true,false,false)==ri::kL2);
+    assert(kb::editor_buttons(false,true,true)==(ri::kR2|ri::kSquare));
+    assert(kb::editor_buttons(false,false,false)==0);
+    assert(kb::key_label("KeyZ")=="Z");
+    assert(kb::key_label("Delete")=="DEL");
+    assert(kb::key_label("ControlLeft")=="CTRL");
+    assert(kb::page_hint(2,3,"Z","X")=="Z   PAGE 2 / 3   X");
+    assert(kb::page_hint(1,1,"Z","X")=="PAGE 1 / 1");
     std::uint8_t report[] = {0xFF, 0xE3, 0x80, 0x80}; // Triangle, L1 and R1 held
     assert((ri::held(report, 4) & (ri::kTriangle | ri::kShoulders)) ==
            (ri::kTriangle | ri::kShoulders));

@@ -152,3 +152,7 @@ Development builds and cross-platform packages are available as artifacts from t
 ### EQS 2.0 dev.16 service test
 
 Optional Weapon Wheel Pause integration now uses OpenRAC API 1.42 services on every platform, discovered after mod loading. Both mods must be updated together for the new bridge. No dependency on the other mod for standalone play. The tested dev.15 Oxanium RAC1 gameplay label and RAC2 label position are retained. See [font and service notes](docs/OXANIUM-TEST.md).
+
+### RAC2 dev.17 input test
+
+Gameplay page prompts use the current device's OpenRAC button labels. The native editor adds configurable editor-only keyboard actions: Z previous page, X next page, Delete clear highlighted slot. Controller L2/R2 and Square remain available. Native cursor, click and assignment behavior is unchanged. The editor footer has been lowered and reduced to avoid overlap with the native bottom panel. Restart after changing editor binds.

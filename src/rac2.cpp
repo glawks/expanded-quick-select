@@ -2,6 +2,7 @@
 #include "expanded_quick_select/banks.hpp"
 #include "expanded_quick_select/gameplay_hint.hpp"
 #include "expanded_quick_select/rac2_input.hpp"
+#include "expanded_quick_select/rac2_keyboard.hpp"
 #include "expanded_quick_select/rac2_save_slot.hpp"
 #include "expanded_quick_select/rac2_close.hpp"
 #include "expanded_quick_select/rac2_inventory.hpp"
@@ -17,6 +18,8 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace expanded_quick_select {
 namespace {
@@ -73,6 +76,33 @@ struct CacheEntry {
 static_assert(sizeof(CacheEntry) == 0x1C, "RAC2 cache layout changed");
 using Cache = std::array<CacheEntry, 8>;
 
+struct KeyBindings {
+    std::vector<int> keys;
+    std::string label = "UNBOUND";
+    void read(std::string_view values) {
+        keys.clear(); label = "UNBOUND";
+        while (!values.empty()) {
+            const auto start=values.find_first_not_of(", ");
+            if (start==std::string_view::npos) break;
+            values.remove_prefix(start);
+            const auto end=values.find_first_of(", ");
+            const auto name=values.substr(0,end);
+            const int key=openrac::bind_from_name(name);
+            if (key!=OPENRAC_BIND_NONE) {
+                if (keys.empty()) label=rac2_keyboard::key_label(name);
+                keys.push_back(key);
+            }
+            if (end==std::string_view::npos) break;
+            values.remove_prefix(end+1);
+        }
+    }
+    bool held(const openrac::Input& input) const {
+        for (int key:keys) if (input.held(key) || input.pressed(key)) return true;
+        return false;
+    }
+};
+
+
 class Runtime {
 public:
     explicit Runtime(openrac::Mod& m)
@@ -85,6 +115,9 @@ public:
             manual_profile = 100 + (profile[0] - '1');
         banks.set_page_count(count.size() == 1 && count[0] >= '1' && count[0] <= '8'
                              ? static_cast<std::size_t>(count[0] - '0') : 2);
+        editor_left.read(m.setting<std::string>("rac2_editor_prev"));
+        editor_right.read(m.setting<std::string>("rac2_editor_next"));
+        editor_clear.read(m.setting<std::string>("rac2_editor_clear"));
     }
 
     void on_pad(int port, std::uint8_t* report, int size) {
@@ -172,27 +205,56 @@ public:
             std::memory_order_relaxed);
     }
 
+    // The device labels are supplied by OpenRAC and safe to query at any time.
+    // A keyboard menu may not have prompts for all shoulder buttons, so inspect
+    // the always-present confirm/back labels as well.
+    bool keyboard_prompts() const {
+        for (auto button : {OPENRAC_PAD_CROSS, OPENRAC_PAD_TRIANGLE, OPENRAC_PAD_L1, OPENRAC_PAD_R1}) {
+            int kind = 0;
+            mod.button_label(button, &kind);
+            if (kind == OPENRAC_BUTTONS_KEYS) return true;
+        }
+        return false;
+    }
+    std::string pad_prompt(std::uint32_t button, const char* fallback) const {
+        const auto label=mod.button_label(button);
+        return label.empty() ? fallback : label;
+    }
+    std::uint16_t editor_keyboard_buttons() const {
+        if (!mod.has_input()) return 0;
+        const auto input=mod.input();
+        if (!input.focused() || input.overlay()) return 0;
+        return rac2_keyboard::editor_buttons(editor_left.held(input),
+                                              editor_right.held(input), editor_clear.held(input));
+    }
     // Unlike hud_text_set, this overlay is drawn over the native menu phase.
-    // Only the atomic page number crosses to the render callback.
+    // Only the atomic page number crosses to the render callback; bindings
+    // are immutable for this game session.
     void draw_overlay(const openrac_overlay* overlay) const {
         const int page = visible_page.load(std::memory_order_relaxed);
         if (!overlay || page == 0 || !overlay->text || !overlay->text_width) return;
         const bool editing = page < 0;
-        const auto message = editing
-            ? "L2  PAGE " + std::to_string(-page) + " / " +
-                std::to_string(banks.page_count()) + "  R2"
-            : gameplay_page_hint(page_at(static_cast<std::size_t>(page - 1)), banks.page_count());
-        constexpr float height = 12.0f;
-        const float width = overlay->text_width(overlay->context, height, message.c_str());
-        const float x = (512.0f - width) * 0.5f;
-        const float y = editing ? 414.0f : 371.0f;
-        overlay->text(overlay->context, x + 1, y + 1, height, 0x000000CCu, message.c_str());
-        overlay->text(overlay->context, x, y, height, 0xDCDCDCFFu, message.c_str());
+        const bool keys=keyboard_prompts();
+        // Gameplay uses the existing mapped L1/R1 input, so its prompts come
+        // from the host. Editor keys are a separate action, not L2/R2 emulation.
+        const auto previous=editing && keys ? editor_left.label
+            : pad_prompt(editing ? OPENRAC_PAD_L2 : OPENRAC_PAD_L1, editing ? "L2" : "L1");
+        const auto next=editing && keys ? editor_right.label
+            : pad_prompt(editing ? OPENRAC_PAD_R2 : OPENRAC_PAD_R1, editing ? "R2" : "R1");
+        const auto message=rac2_keyboard::page_hint(
+            static_cast<unsigned>(editing ? -page : page),
+            static_cast<unsigned>(banks.page_count()),previous,next);
+        const float height=editing ? 9.0f : 12.0f;
+        const float width=overlay->text_width(overlay->context,height,message.c_str());
+        const float x=(512.0f-width)*0.5f;
+        const float y=editing ? 427.0f : 371.0f;
+        overlay->text(overlay->context,x+1,y+1,height,0x000000CCu,message.c_str());
+        overlay->text(overlay->context,x,y,height,0xDCDCDCFFu,message.c_str());
         if (editing) {
-            const char* hint = "SQUARE / X: CLEAR SLOT";
-            const auto w = overlay->text_width(overlay->context, 10.0f, hint);
-            overlay->text(overlay->context, (512.0f - w) * 0.5f, y + 14,
-                          10.0f, 0xDCDCDCFFu, hint);
+            const auto hint=(keys ? editor_clear.label : pad_prompt(OPENRAC_PAD_SQUARE,"SQUARE"))
+                + ": CLEAR SLOT";
+            const auto w=overlay->text_width(overlay->context,8.0f,hint.c_str());
+            overlay->text(overlay->context,(512.0f-w)*0.5f,y+10,8.0f,0xDCDCDCFFu,hint.c_str());
         }
     }
 
@@ -317,6 +379,10 @@ private:
             return false;
         }
         if (editor_exiting) return true; // wait for the native page to change
+        // Native menu mapping does not emit L2/R2 for keyboard input.
+        // Add editor-only physical binds to our private held word, never
+        // inject them into the native game's report.
+        held=static_cast<std::uint16_t>(held | editor_keyboard_buttons());
         if (!editor_active) {
             cancel_wheel(last_l1, last_r1);
             refresh_slot();
@@ -765,6 +831,7 @@ private:
     SlotStore store;
     SlotStore custom_store;
     Banks banks;
+    KeyBindings editor_left, editor_right, editor_clear;
     int manual_profile = -1;
     bool editor_active = false, editor_exiting = false, editor_warned = false;
     std::size_t editor_page = 0;
