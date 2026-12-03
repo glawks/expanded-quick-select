@@ -41,6 +41,9 @@ if(BUILD_TESTING)
     add_executable(test_sessions tests/test_sessions.cpp)
     target_link_libraries(test_sessions PRIVATE expanded_quick_select_core)
     add_test(NAME sessions COMMAND test_sessions)
+    add_executable(test_service_abi tests/test_service_abi.cpp)
+    target_include_directories(test_service_abi PRIVATE include)
+    add_test(NAME service_abi COMMAND test_service_abi)
 endif()
 
 option(BUILD_OPENRAC_MOD "Build the native OpenRAC plugin (requires Mod SDK 1.11+)" ON)
@@ -55,11 +58,23 @@ if(BUILD_OPENRAC_MOD)
         endif()
     endif()
     # CMake package version is 1.0; manifest/API require runtime 1.13+.
-    find_package(OpenRACMod 1.0 REQUIRED)
+    find_package(OpenRACMod 1.42 REQUIRED)
     openrac_add_mod(expanded_quick_select
         MANIFEST openrac-mod.json
         SOURCES src/mod.cpp src/rac2.cpp)
     target_link_libraries(expanded_quick_select PRIVATE expanded_quick_select_core)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    set(FONT_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated-fonts")
+    file(MAKE_DIRECTORY "${FONT_DIR}")
+    file(REMOVE "${FONT_DIR}/nativeplus_fonts_generated.h" "${FONT_DIR}/oxanium-OFL.txt")
+    execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_fonts.py"
+        --output "${FONT_DIR}/nativeplus_fonts_generated.h" RESULT_VARIABLE FONT_RESULT)
+    if(NOT FONT_RESULT EQUAL 0 OR NOT EXISTS "${FONT_DIR}/oxanium-OFL.txt")
+        message(FATAL_ERROR "EQS Oxanium generation failed")
+    endif()
+    target_include_directories(expanded_quick_select PRIVATE "${FONT_DIR}")
+    get_target_property(eqs_package expanded_quick_select OPENRAC_MOD_PACKAGE_DIR)
+    configure_file("${FONT_DIR}/oxanium-OFL.txt" "${eqs_package}/LICENSE.Oxanium-OFL.txt" COPYONLY)
 
     # openrac_add_mod copies only the plugin, manifest, README and LICENSE.
     # The SDK packager validates the manifest's "touch" assets in the

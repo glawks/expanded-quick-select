@@ -7,12 +7,9 @@
 #include "expanded_quick_select/slot_store.hpp"
 #include "expanded_quick_select/compat_api.h"
 #include "expanded_quick_select/wheel_bridge.h"
-#ifdef _WIN32
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-#include <windows.h>
-#endif
+#include "overlay_label.hpp"
+#include <algorithm>
+#include <cmath>
 #include "expanded_quick_select/hud_icon_compat.hpp"
 #include "openrac/games/rac1.hpp"
 #include "openrac/mod.hpp"
@@ -62,8 +59,10 @@ struct Runtime {
     int last_save_slot = -2;
     openrac::gaddr editor_address = 0;
     bool warned_layout = false;
-    bool label_visible = false;
+    bool hud_draw_logged = false;
+    bool hud_unavailable_logged = false;
     bool external_wheel = false;
+    eqs::OverlayLabel overlay_label;
     // Acquired from the game's own menu-label hook when it runs.
     openrac::rac1::Menu_ItemText_Draw::fn menu_text_draw = nullptr;
     std::string footer_diagnostic;
@@ -114,26 +113,71 @@ struct Runtime {
         }
         last_save_slot = slot;
     }
-    void label(bool visible) {
-        if (!visible && !label_visible) return;
-        label_visible = visible;
-        if (!visible) { mod.hud_text_set({}); return; }
-        openrac_hud_text text{};
-        // Show discoverable L1/R1 navigation hints only if another wheel exists.
-        const std::string message =
-            eqs::gameplay_page_hint(banks.active_page(), banks.page_count());
-        if (message.size() + 1 > sizeof(text.text)) return;
-        std::memcpy(text.text, message.c_str(), message.size() + 1);
-        text.x = 0.5f;
-        text.y = 0.81f;
-        text.scale = 0.62f;
-        text.rgba[0] = text.rgba[1] = text.rgba[2] = 220;
-        text.rgba[3] = 255;
-        text.flags = OPENRAC_HUD_SMALL | OPENRAC_HUD_SHADOW;
-        mod.hud_text_set({text});
+    bool publish_label(int x,int y,unsigned fade) {
+        const auto lines=mod.memory().read<std::int32_t>(mod.relocate(shift ? 0x0013E504u : 0x0013E604u));
+        const float sy=(lines==448 || lines==512) ? 448.f/lines : 1.f;
+        return overlay_label.publish(static_cast<float>(x),y*sy,fade,
+            eqs::gameplay_page_hint(banks.active_page(),banks.page_count()));
+    }
+    void draw_gameplay_hint(std::uint32_t selector) {
+        if (!banks.wheel_open() || selector == 0) { overlay_label.clear(); return; }
+        const bool ntsc = shift != 0;
+        const auto mem = mod.memory();
+        const auto slot_count = mod.relocate_level(0, ntsc ? 0x0015FA90u : 0x0015FB48u);
+        if (mem.read<std::int32_t>(slot_count) != 8) { overlay_label.clear(); return; }
+        const auto fade = std::min<unsigned>(8, mem.read<std::uint8_t>(selector + 0x70));
+        if (!fade) { overlay_label.clear(); return; }
+        const auto print = mod.function<int (*)(int, int, unsigned long long, int, int)>(
+            ntsc ? "FUN_001f6af0" : "func_001F6EA8");
+        const auto position = mod.function<int (*)(std::uint32_t, std::uint32_t, std::uint32_t)>(
+            ntsc ? "FUN_L00_00235a70" : "func_L00_00236400");
+        if (!print || !position) {
+            if (!hud_unavailable_logged) {
+                mod.warn("EQS dev.16: native wheel label functions unavailable");
+                hud_unavailable_logged = true;
+            }
+            return;
+        }
+        const auto layout = mod.relocate_level(0, ntsc ? 0x0015F718u : 0x0015F7F8u);
+        const int width = mem.read<std::int32_t>(layout);
+        const int height = mem.read<std::int32_t>(layout + 4);
+        const int cx = mem.read<std::int32_t>(layout + 8);
+        const int cy = mem.read<std::int32_t>(layout + 12);
+        const float radius = mem.read<float>(mod.relocate_level(0, ntsc ? 0x0015F78Cu : 0x0015F86Cu));
+        const int record_width = mem.read<std::int32_t>(selector + 0x58);
+        const int record_height = mem.read<std::int32_t>(selector + 0x5C);
+        if (width <= 0 || width > 512 || height <= 0 || height > 512 ||
+            cx < 0 || cx > width || cy < 0 || cy > height ||
+            !std::isfinite(radius) || radius <= 0 || radius > 256 ||
+            record_width <= 0 || record_width > 512 || record_height <= 0 || record_height > 512) return;
+        int x, y;
+        {
+            const openrac::StackFrame frame(mod, 8);
+            mem.write<std::int32_t>(frame.address(), mem.read<std::int32_t>(selector + 0x50));
+            mem.write<std::int32_t>(frame.address() + 4, mem.read<std::int32_t>(selector + 0x54));
+            position(selector, frame.address(), frame.address() + 4);
+            x = mem.read<std::int32_t>(frame.address());
+            y = mem.read<std::int32_t>(frame.address() + 4);
+        }
+        x += (record_width - width) / 2 + cx;
+        y += (record_height - height) / 2 + cy + static_cast<int>(std::ceil(radius)) + 27;
+        if (publish_label(x,y,fade)) {
+            if (!hud_draw_logged && fade==8) {
+                hud_draw_logged=true;
+                mod.info("EQS dev.16: native wheel Oxanium overlay at " + std::to_string(x) + "," + std::to_string(y));
+            }
+            return;
+        }
+        overlay_label.clear();
+        const std::string message = eqs::gameplay_page_hint(banks.active_page(), banks.page_count());
+        const openrac::StackFrame frame(mod, static_cast<std::uint32_t>(message.size() + 1));
+        std::memcpy(mem.pointer(frame.address()), message.c_str(), message.size() + 1);
+        const auto alpha = static_cast<unsigned long long>(fade * 16u) << 24;
+        print(x, y, alpha | 0x00f0f0f0u, static_cast<int>(frame.address()), -1);
     }
     void reset(bool new_game) {
         editor.end();
+        overlay_label.clear();
         external_wheel = false;
         // Clear the on-screen page triggers when a save is restored or reset.
         mod.touch_hint("eqs_pages", false);
@@ -141,7 +185,6 @@ struct Runtime {
         banks.reset_for_new_game(read(exe(kSavedSlots)));
         last_save_slot = -2;
         if (!new_game) load_slot();
-        label(false);
     }
 };
 
@@ -378,18 +421,11 @@ private:
 
 std::unique_ptr<Runtime> runtime;
 
+const eqs_wheel_owner_v1* wheel_owner = nullptr;
+bool page_service_registered = false;
+
 bool external_wheel_available() {
-#ifdef _WIN32
-    for (const auto name : {L"weapon_wheel_pause.dll", L"libweapon_wheel_pause.dll"}) {
-        if (const auto module = GetModuleHandleW(name)) {
-            using Ready = int (*)();
-            const auto ready = reinterpret_cast<Ready>(
-                GetProcAddress(module, "openrac_weapon_wheel_pause_eqs_bridge"));
-            if (ready && ready()) return true;
-        }
-    }
-#endif
-    return false;
+    return page_service_registered && wheel_owner && wheel_owner->ready && wheel_owner->ready();
 }
 
 int external_page(uint32_t event, uint32_t held, eqs_wheel_page_v2* out) {
@@ -398,7 +434,7 @@ int external_page(uint32_t event, uint32_t held, eqs_wheel_page_v2* out) {
     if (event == EQS_WHEEL_END) {
         if (r.external_wheel) r.banks.close_wheel();
         r.external_wheel = false;
-        r.label(false);
+        r.overlay_label.clear();
         return 1;
     }
     if (!out || out->size < sizeof(*out)) return 0;
@@ -410,7 +446,7 @@ int external_page(uint32_t event, uint32_t held, eqs_wheel_page_v2* out) {
         r.banks.switch_on_press((held & kL1) != 0, (held & kR1) != 0);
         r.banks.open_wheel();
         r.external_wheel = true;
-        r.label(false);
+        r.overlay_label.clear();
     } else if (event == EQS_WHEEL_UPDATE && r.external_wheel && (held & kTriangle)) {
         r.banks.switch_on_press((held & kL1) != 0, (held & kR1) != 0);
     } else if (event != EQS_WHEEL_UPDATE && event != EQS_WHEEL_DRAW) {
@@ -460,6 +496,12 @@ int compat_get_slots(std::uint32_t page, eqs_compat_slots_v1* out) {
 const eqs_compat_api_v1 compat_api{sizeof(eqs_compat_api_v1),
     EQS_COMPAT_API_VERSION_1, compat_get_state, compat_get_slots};
 
+int service_page(uint32_t event, uint32_t held, eqs_wheel_page_v2* out) {
+    try { return external_page(event, held, out); }
+    catch (...) { return 0; }
+}
+const eqs_wheel_service_v1 page_service{sizeof(eqs_wheel_service_v1), service_page};
+
 void load(openrac::Mod& mod) {
     if (mod.game() == "rac2") {
         expanded_quick_select::load_rac2(mod);
@@ -471,6 +513,24 @@ void load(openrac::Mod& mod) {
         throw openrac::Error("Expanded Quick Select touch controls require OpenRAC mod API 1.13+");
     runtime = std::make_unique<Runtime>(mod);
     Runtime& r = *runtime;
+    r.overlay_label.init(mod);
+    mod.on_frame([&r]() {
+        const auto status=r.mod.play_status();
+        if (!r.banks.wheel_open() || r.editor.active() ||
+            (status.phase!=OPENRAC_PLAY_PLAYING && status.phase!=OPENRAC_PLAY_MENU)) r.overlay_label.clear();
+    });
+    if (mod.has_services()) {
+        page_service_registered = mod.provide(EQS_WHEEL_SERVICE, EQS_WHEEL_SERVICE_VERSION, page_service);
+        if (page_service_registered) {
+            mod.on_mods_loaded([&mod]() {
+                const auto* owner = mod.service<eqs_wheel_owner_v1>(WWP_WHEEL_SERVICE, EQS_WHEEL_SERVICE_VERSION);
+                if (owner && owner->size >= sizeof(eqs_wheel_owner_v1) && owner->ready) {
+                    wheel_owner = owner;
+                    mod.info("EQS: Weapon Wheel Pause service discovered");
+                }
+            });
+        } else mod.warn("EQS: could not register wheel-page service");
+    }
 
     // Process controller input before the hero/world tick sees it. RAC1's
     // airborne slam can be triggered by R1 OR R2, and some actions consult
@@ -535,12 +595,14 @@ void load(openrac::Mod& mod) {
             original(selector);
         }
         r.wheel.after_update(r.banks, triangle);
-        r.label(triangle);
+        if (!r.banks.wheel_open()) r.overlay_label.clear();
     });
     mod.hook<openrac::rac1::Hud_QuickSelect_Draw>([&r](auto original, std::uint32_t selector) {
         if (external_wheel_available()) return original(selector);
         Projection projection(r);
-        return original(selector);
+        const auto result = original(selector);
+        r.draw_gameplay_hint(selector);
+        return result;
     });
 
     mod.hook<openrac::rac1::Menu_ItemText_Draw>(
@@ -573,6 +635,7 @@ void load(openrac::Mod& mod) {
         const auto result = original(page);
         const auto visible = r.read(page + 0x30);
         if (eqs::valid_game_slots(visible)) r.banks.set_primary(visible);
+        r.overlay_label.clear();
         r.editor.begin(r.banks);
         r.editor_address = page;
         // OpenRAC 1.13+ shows custom touch L2/R2 buttons only while
@@ -624,7 +687,7 @@ void load(openrac::Mod& mod) {
         r.reset(true);
     });
     mod.info("Expanded Quick Select: " + std::to_string(r.banks.page_count()) +
-             " wheel(s); L1/R1 gameplay, L2/R2 pause editor");
+             " wheel(s); L1/R1 gameplay, L2/R2 pause editor; wheel-relative Oxanium HUD (dev.16)");
 }
 } // namespace
 
@@ -636,16 +699,6 @@ extern "C" __attribute__((visibility("default")))
 #endif
 const eqs_compat_api_v1* openrac_expanded_quick_select_query(std::uint32_t version) {
     return version == EQS_COMPAT_API_VERSION_1 && runtime ? &compat_api : nullptr;
-}
-
-#if defined(_WIN32)
-extern "C" __declspec(dllexport)
-#else
-extern "C" __attribute__((visibility("default")))
-#endif
-int openrac_eqs_wheel_page_v2(uint32_t event, uint32_t held, eqs_wheel_page_v2* out) {
-    try { return external_page(event, held, out); }
-    catch (...) { return 0; }
 }
 
 OPENRAC_MOD_CPP(expanded_quick_select::kModId,

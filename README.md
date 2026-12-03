@@ -148,3 +148,7 @@ ctest --test-dir build --output-on-failure
 To build the native mod, fetch the SDK with `python tools/fetch_sdk.py`, then configure with `-DBUILD_OPENRAC_MOD=ON`. On Linux/macOS, `bash scripts/test-local.sh` also runs the dependency-free core tests.
 
 Development builds and cross-platform packages are available as artifacts from the repository's **Actions** tab; these are test builds rather than official GitHub Releases. Version-tagged releases are automatically built, verified and published by GitHub Actions.
+
+### EQS 2.0 dev.16 service test
+
+Optional Weapon Wheel Pause integration now uses OpenRAC API 1.42 services on every platform, discovered after mod loading. Both mods must be updated together for the new bridge. No dependency on the other mod for standalone play. The tested dev.15 Oxanium RAC1 gameplay label and RAC2 label position are retained. See [font and service notes](docs/OXANIUM-TEST.md).

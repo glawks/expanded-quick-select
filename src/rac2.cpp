@@ -185,7 +185,7 @@ public:
         constexpr float height = 12.0f;
         const float width = overlay->text_width(overlay->context, height, message.c_str());
         const float x = (512.0f - width) * 0.5f;
-        const float y = editing ? 414.0f : 363.0f;
+        const float y = editing ? 414.0f : 371.0f;
         overlay->text(overlay->context, x + 1, y + 1, height, 0x000000CCu, message.c_str());
         overlay->text(overlay->context, x, y, height, 0xDCDCDCFFu, message.c_str());
         if (editing) {
