@@ -96,7 +96,7 @@ constexpr AddressProfile kPal{
     0x001A8DACu, // kResidentBase
     0x0003A570u, // kEditorObjectOffset
     0x002CE600u, // kEditorCallback
-    "func_PAL_002CE600", "menu_handle_input_with_fallback_pal", "rac2-pal"
+    "func_002CE600", "menu_handle_input_with_fallback_pal", "rac2-pal"
 };
 constexpr AddressProfile kNtsc2{
     0x001A73B8u, // kNativeSlots
@@ -119,8 +119,23 @@ constexpr AddressProfile kNtsc2{
     0x001A8D04u, // kResidentBase
     0x0003A4C0u, // kEditorObjectOffset
     0x002CE618u, // kEditorCallback
-    "func_US2_002CE618", "menu_handle_input_with_fallback_us2", "rac2-ntsc2"
+    "func_002CE618", "menu_handle_input_with_fallback_us2", "rac2-ntsc2"
 };
+// Level-specific editor callback copies from OpenRAC's regional checks/data_refs.tsv.
+// Do not accept a callback from a different planet or an arbitrary pause page.
+constexpr std::array<openrac::gaddr, 31> kPalEditorCopies{{
+    0x003491B8u, 0x0033F390u, 0x00350230u, 0x0034A908u, 0x0036CC18u, 0x0035B640u, 0x0038A6C0u, 0x0033F0C0u, 0x00357758u, 0x003464B0u, 0x0035D450u, 0x0035DA78u, 0x0034EAC8u, 0x00352C30u, 0x003538E8u, 0x00361E80u, 0x00340F80u, 0x0034C818u, 0x00365440u, 0x00346F40u, 0x0035F368u, 0, 0x0034CAC0u, 0x003511D8u, 0x00340720u, 0x00355680u, 0x00348C48u, 0, 0, 0, 0x00349AE0u
+}};
+constexpr std::array<openrac::gaddr, 31> kNtsc2EditorCopies{{
+    0x00347E88u, 0x0033E210u, 0x0034EE80u, 0x00349660u, 0x0036B888u, 0x0035A3E8u, 0x00389410u, 0x0033DE08u, 0x003563D0u, 0x00345120u, 0x0035C1F8u, 0x0035C748u, 0x0034D770u, 0x003519A8u, 0x00352638u, 0x00360B60u, 0x0033FD68u, 0x0034B518u, 0x00364170u, 0x00345C98u, 0x0035DF00u, 0, 0x0034B818u, 0x0034FF30u, 0x0033F4E8u, 0x00354428u, 0x003478F8u, 0, 0, 0, 0x003486D0u
+}};
+openrac::gaddr editor_copy_for(const AddressProfile& profile, int level) {
+    if (level < 0 || level >= static_cast<int>(kPalEditorCopies.size())) return 0;
+    if (&profile == &kPal) return kPalEditorCopies[static_cast<std::size_t>(level)];
+    if (&profile == &kNtsc2) return kNtsc2EditorCopies[static_cast<std::size_t>(level)];
+    return 0;
+}
+
 const AddressProfile& profile_for(std::string_view version) {
     if (version == "ntsc") return kNtsc;
     if (version == "pal") return kPal;
@@ -351,6 +366,7 @@ private:
         using Fn = int (*)();
         const auto expected = mod.function<Fn>(addresses.callback_name);
         const auto named = mod.function<Fn>(addresses.callback_alias);
+        const auto level_copy = editor_copy_for(addresses, mod.loaded_level());
         bool matched = false;
         std::string callbacks;
         for (unsigned i = 0; i < 14; ++i) {
@@ -359,14 +375,16 @@ private:
             const auto callback = mem.read<openrac::gaddr>(widget);
             if (!guest_range(callback, 4) || callback % 4 != 0) continue;
             const auto fn = mod.function_at<Fn>(callback);
-            if (callback == addresses.kEditorCallback || (fn && (fn == expected || fn == named)))
+            if (callback == addresses.kEditorCallback || (level_copy && callback == level_copy) ||
+                (fn && (fn == expected || fn == named)))
                 matched = true;
             if (source != last_editor_source) callbacks += " " + std::to_string(callback);
         }
         if (source != last_editor_source) {
             last_editor_source = source;
             if (debug_logging) mod.info("RAC2: pause source " + std::to_string(source) +
-                     " callbacks:" + callbacks + (matched ? " (Quick Select editor)" : ""));
+                     " callbacks:" + callbacks + " expected level copy " + std::to_string(level_copy) +
+                     (matched ? " (Quick Select editor)" : ""));
         }
         // Native page is initialised once its widget count becomes nonzero.
         return matched && mem.read<std::int32_t>(pause + 4) > 0;
@@ -960,7 +978,7 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.1-dev1: RAC2 Quick Select enabled (disc " +
+    mod.info("Expanded Quick Select 2.0.1-dev2: RAC2 Quick Select enabled (disc " +
              std::string(mod.version()) + "; PAL/NTSC2 experimental)");
 }
 } // namespace expanded_quick_select
