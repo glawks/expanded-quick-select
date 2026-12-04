@@ -219,6 +219,10 @@ public:
         last_l1 = l1;
         last_r1 = r1;
         const auto status = mod.play_status();
+        // A press can start a speculative bank session before the native wheel
+        // opens (or can open a vendor instead). Never show its gameplay label yet.
+        if (!native_wheel_menu(status) && visible_page.load(std::memory_order_relaxed) > 0)
+            visible_page.store(0, std::memory_order_relaxed);
         if (handle_close(status, triangle, false)) {
             if (closing) rac2_input::consume_page_buttons(report, size);
             return;
@@ -270,6 +274,8 @@ public:
 
     void on_frame() {
         const auto status = mod.play_status();
+        if (!native_wheel_menu(status) && visible_page.load(std::memory_order_relaxed) > 0)
+            visible_page.store(0, std::memory_order_relaxed);
         if (handle_close(status, last_triangle, true)) return;
         restore();
         if (handle_editor(status, 0, nullptr, 0, false)) return;
@@ -290,7 +296,8 @@ public:
             wheel.before_update(banks, false, last_l1, last_r1);
             if (status.phase == OPENRAC_PLAY_PLAYING) sync_inventory();
         }
-        visible_page.store(banks.wheel_open() && banks.page_count() > 1
+        visible_page.store(rac2_close::show_gameplay_hint(native_wheel_menu(status),
+                                                        banks.wheel_open(), banks.page_count())
             ? static_cast<int>(page_index(banks.active_page()) + 1) : 0,
             std::memory_order_relaxed);
     }
@@ -978,7 +985,7 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.1-dev2: RAC2 Quick Select enabled (disc " +
+    mod.info("Expanded Quick Select 2.0.1-dev3: RAC2 Quick Select enabled (disc " +
              std::string(mod.version()) + "; PAL/NTSC2 experimental)");
 }
 } // namespace expanded_quick_select

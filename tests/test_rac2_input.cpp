@@ -37,6 +37,11 @@ int main() {
     static_assert(!close::context(true, false, 4, 3));
     static_assert(!close::context(false, false, 0, 0));
     static_assert(!close::context(false, true, 2, 0));
+    // Triangle tap / vendor transition: a speculative wheel session must not draw.
+    static_assert(!close::show_gameplay_hint(false, true, 2));
+    static_assert(close::show_gameplay_hint(true, true, 2));
+    static_assert(!close::show_gameplay_hint(true, false, 2));
+    static_assert(!close::show_gameplay_hint(true, true, 1));
     namespace ri = expanded_quick_select::rac2_input;
     namespace kb = expanded_quick_select::rac2_keyboard;
     assert(kb::editor_buttons(true,false,false)==ri::kL2);
