@@ -24,44 +24,117 @@
 namespace expanded_quick_select {
 namespace {
 
-// Addresses verified for NTSC-U v1.01 in OpenRAC/rac2-decomp and
-// OpenRAC's port/game/rac2-ntsc/host/rac2_addresses.h.
-constexpr openrac::gaddr kNativeSlots = 0x001A73B8;
-constexpr openrac::gaddr kHudCache = 0x00255170;
-constexpr openrac::gaddr kRadialPages = 0x001B18D4;
-constexpr openrac::gaddr kRadialPageIndex = 0x001A8D48;
-constexpr openrac::gaddr kRadialSlotCount = 0x001B18D0;
-// Despite its name, weapon_wheel_update_select writes this on native close,
-// after the selected weapon has been committed.
-constexpr openrac::gaddr kWheelCloseFrame = 0x001B18F8;
-constexpr openrac::gaddr kWheelClosedSelection = 0x001B1900;
-// g_hero_state + 0x22C8 (g_slot_index_first): native pending item.
-// Read only, for diagnostics of the actual commit.
-constexpr openrac::gaddr kPendingItem = 0x0018C0E8;
-constexpr openrac::gaddr kEquippedItem = 0x0018B068;
+// Experimental disc-specific addresses: OpenRAC rac2-{ntsc,pal,ntsc2}/host/rac2_addresses.h,
+// rac2_version.h and release/data_moves.tsv; editor object/callback offsets from rac2-decomp.
+// Data-move runs are candidate mappings, not proof of in-game parity.
+struct AddressProfile {
+    openrac::gaddr kNativeSlots;
+    openrac::gaddr kHudCache;
+    openrac::gaddr kRadialPages;
+    openrac::gaddr kRadialPageIndex;
+    openrac::gaddr kRadialSlotCount;
+    openrac::gaddr kWheelCloseFrame;
+    openrac::gaddr kWheelClosedSelection;
+    openrac::gaddr kPendingItem;
+    openrac::gaddr kEquippedItem;
+    openrac::gaddr kItemMap;
+    openrac::gaddr kItemRecords;
+    openrac::gaddr kInventoryOrder;
+    openrac::gaddr kInventoryOwned;
+    openrac::gaddr kGameState;
+    openrac::gaddr kStateArg;
+    openrac::gaddr kPauseState;
+    openrac::gaddr kMemcardState;
+    openrac::gaddr kResidentBase;
+    openrac::gaddr kEditorObjectOffset;
+    openrac::gaddr kEditorCallback;
+    const char* callback_name;
+    const char* callback_alias;
+    const char* data_folder;
+};
+constexpr AddressProfile kNtsc{
+    0x001A73B8u, // kNativeSlots
+    0x00255170u, // kHudCache
+    0x001B18D4u, // kRadialPages
+    0x001A8D48u, // kRadialPageIndex
+    0x001B18D0u, // kRadialSlotCount
+    0x001B18F8u, // kWheelCloseFrame
+    0x001B1900u, // kWheelClosedSelection
+    0x0018C0E8u, // kPendingItem
+    0x0018B068u, // kEquippedItem
+    0x00139568u, // kItemMap
+    0x00239BA0u, // kItemRecords
+    0x001A7B68u, // kInventoryOrder
+    0x001A7AF8u, // kInventoryOwned
+    0x001A8BB0u, // kGameState
+    0x001AA0F8u, // kStateArg
+    0x001F2840u, // kPauseState
+    0x001393E0u, // kMemcardState
+    0x001A8CFCu, // kResidentBase
+    0x0003A388u, // kEditorObjectOffset
+    0x002CD660u, // kEditorCallback
+    "func_002CD660", "menu_handle_input_with_fallback", "rac2"
+};
+constexpr AddressProfile kPal{
+    0x001A7438u, // kNativeSlots
+    0x00255170u, // kHudCache
+    0x001B18D4u, // kRadialPages
+    0x001A8DF8u, // kRadialPageIndex
+    0x001B18D0u, // kRadialSlotCount
+    0x001B18F8u, // kWheelCloseFrame
+    0x001B1900u, // kWheelClosedSelection
+    0x0018C168u, // kPendingItem
+    0x0018B0E8u, // kEquippedItem
+    0x001395E8u, // kItemMap
+    0x00239BA0u, // kItemRecords
+    0x001A7BF0u, // kInventoryOrder
+    0x001A7B80u, // kInventoryOwned
+    0x001A8C60u, // kGameState
+    0x001AA178u, // kStateArg
+    0x001F2840u, // kPauseState
+    0x00139460u, // kMemcardState
+    0x001A8DACu, // kResidentBase
+    0x0003A570u, // kEditorObjectOffset
+    0x002CE600u, // kEditorCallback
+    "func_PAL_002CE600", "menu_handle_input_with_fallback_pal", "rac2-pal"
+};
+constexpr AddressProfile kNtsc2{
+    0x001A73B8u, // kNativeSlots
+    0x002550F0u, // kHudCache
+    0x001B185Cu, // kRadialPages
+    0x001A8D48u, // kRadialPageIndex
+    0x001B1858u, // kRadialSlotCount
+    0x001B1878u, // kWheelCloseFrame
+    0x001B1880u, // kWheelClosedSelection
+    0x0018C0E8u, // kPendingItem
+    0x0018B068u, // kEquippedItem
+    0x00139568u, // kItemMap
+    0x00239B20u, // kItemRecords
+    0x001A7B70u, // kInventoryOrder
+    0x001A7B00u, // kInventoryOwned
+    0x001A8BB0u, // kGameState
+    0x001AA0F8u, // kStateArg
+    0x001F27C0u, // kPauseState
+    0x001393E0u, // kMemcardState
+    0x001A8D04u, // kResidentBase
+    0x0003A4C0u, // kEditorObjectOffset
+    0x002CE618u, // kEditorCallback
+    "func_US2_002CE618", "menu_handle_input_with_fallback_us2", "rac2-ntsc2"
+};
+const AddressProfile& profile_for(std::string_view version) {
+    if (version == "ntsc") return kNtsc;
+    if (version == "pal") return kPal;
+    if (version == "ntsc2") return kNtsc2;
+    throw openrac::Error("Unsupported RAC2 disc version");
+}
+
 constexpr unsigned kMaxClosingFrames = 120;
 constexpr openrac::gaddr kGuestRamSize = 0x02000000;
-constexpr openrac::gaddr kItemMap = 0x00139568;
-constexpr openrac::gaddr kItemRecords = 0x00239BA0;
-constexpr openrac::gaddr kInventoryOrder = 0x001A7B68;
-constexpr openrac::gaddr kInventoryOwned = 0x001A7AF8;
-// Same discriminator and relocation as OpenRAC's RAC2 host/touch.c:
-// state 4 is a dialog; pending arg 7 is specifically Quick Select.
-constexpr openrac::gaddr kGameState = 0x001A8BB0;
-constexpr openrac::gaddr kStateArg = 0x001AA0F8;
-constexpr openrac::gaddr kPauseState = 0x001F2840;
-// Native load_slot_menu_update and save_start_to_slot record the chosen
-// file here. +0x148 is the active card; +0x18 of its 0xA0-byte record
-// is the signed, zero-based file index used by MemcardSave/sceMcOpen.
-constexpr openrac::gaddr kMemcardState = 0x001393E0;
 constexpr openrac::gaddr kActiveCardOffset = 0x148;
 constexpr openrac::gaddr kCardStride = 0xA0;
 constexpr openrac::gaddr kCardFileOffset = 0x18;
 constexpr int kLoadMenuLevel = 98;
-constexpr openrac::gaddr kResidentBase = 0x001A8CFC;
-constexpr openrac::gaddr kEditorObjectOffset = 0x3A388;
 constexpr openrac::gaddr kEditorCursorOffset = 0x7CC;
-constexpr openrac::gaddr kEditorCallback = 0x002CD660;
 constexpr std::int32_t kPauseGameState = 3;
 constexpr std::int32_t kDialogState = 4;
 constexpr std::int32_t kQuickSelectArg = 7;
@@ -106,8 +179,9 @@ struct KeyBindings {
 class Runtime {
 public:
     explicit Runtime(openrac::Mod& m)
-        : mod(m), store(std::filesystem::path(m.data_dir()) / "rac2", kRac2MaxItemId),
-          custom_store(std::filesystem::path(m.data_dir()) / "rac2" / "custom", kRac2MaxItemId),
+        : mod(m), addresses(profile_for(m.version())),
+          store(std::filesystem::path(m.data_dir()) / addresses.data_folder, kRac2MaxItemId),
+          custom_store(std::filesystem::path(m.data_dir()) / addresses.data_folder / "custom", kRac2MaxItemId),
           banks({}, kRac2MaxItemId) {
         debug_logging = m.setting<bool>("debug_logging");
         const auto count = m.setting<std::string>("wheel_count");
@@ -142,7 +216,7 @@ public:
         }
         // Refresh before opening so loading a sidecar cannot cancel the session.
         refresh_slot();
-        const auto current = mod.memory().read<Slots>(mod.relocate(kNativeSlots));
+        const auto current = mod.memory().read<Slots>(mod.relocate(addresses.kNativeSlots));
         if (!valid_game_slots(current, kRac2MaxItemId)) {
             cancel_wheel(l1, r1);
             return;
@@ -164,7 +238,7 @@ public:
             banks.active_page() != Page::Primary) {
             auto page = banks.slots(banks.active_page());
             const auto owned = mod.memory().read<rac2_inventory::Owned>(
-                mod.relocate(kInventoryOwned));
+                mod.relocate(addresses.kInventoryOwned));
             for (auto& item : page) {
                 if (!rac2_inventory::is_owned(owned, item)) item = 0;
             }
@@ -269,14 +343,14 @@ private:
     bool editor_context(const openrac_play_status& status) {
         if (mod.loaded_level() < 0 || status.phase != OPENRAC_PLAY_MENU) return false;
         const auto mem = mod.memory();
-        if (mem.read<std::int32_t>(mod.relocate(kGameState)) != kPauseGameState) return false;
-        const auto pause = mod.relocate(kPauseState);
+        if (mem.read<std::int32_t>(mod.relocate(addresses.kGameState)) != kPauseGameState) return false;
+        const auto pause = mod.relocate(addresses.kPauseState);
         if (!guest_range(pause, 0x1C)) return false;
         const auto source = mem.read<openrac::gaddr>(pause + 0x14);
         if (!guest_range(source, 0x124) || source % 4 != 0) return false;
         using Fn = int (*)();
-        const auto expected = mod.function<Fn>("func_002CD660");
-        const auto named = mod.function<Fn>("menu_handle_input_with_fallback");
+        const auto expected = mod.function<Fn>(addresses.callback_name);
+        const auto named = mod.function<Fn>(addresses.callback_alias);
         bool matched = false;
         std::string callbacks;
         for (unsigned i = 0; i < 14; ++i) {
@@ -285,7 +359,7 @@ private:
             const auto callback = mem.read<openrac::gaddr>(widget);
             if (!guest_range(callback, 4) || callback % 4 != 0) continue;
             const auto fn = mod.function_at<Fn>(callback);
-            if (callback == kEditorCallback || (fn && (fn == expected || fn == named)))
+            if (callback == addresses.kEditorCallback || (fn && (fn == expected || fn == named)))
                 matched = true;
             if (source != last_editor_source) callbacks += " " + std::to_string(callback);
         }
@@ -333,7 +407,7 @@ private:
         if (editor_page == 0) {
             // Native sync happens on exit. Also keep canonical slots current
             // while editing, so an extra page can never replace them.
-            mod.memory().write(mod.relocate(kNativeSlots), current);
+            mod.memory().write(mod.relocate(addresses.kNativeSlots), current);
         } else {
             customised[editor_page] = true;
             dirty_pages[editor_page] = true;
@@ -360,7 +434,7 @@ private:
                 // Restore primary before the native exit callback syncs
                 // cache -> save slots; also repair a late exit on frame.
                 if (live_cache() == editor_cache) write_editor_slots(primary);
-                mod.memory().write(mod.relocate(kNativeSlots), primary);
+                mod.memory().write(mod.relocate(addresses.kNativeSlots), primary);
             }
         }
         editor_active = false;
@@ -390,7 +464,7 @@ private:
             editor_cache = live_cache();
             Slots initial{};
             if (!read_editor_slots(initial) ||
-                initial != mod.memory().read<Slots>(mod.relocate(kNativeSlots))) {
+                initial != mod.memory().read<Slots>(mod.relocate(addresses.kNativeSlots))) {
                 if (!editor_warned) {
                     mod.warn("RAC2: editor cache not initialised/matched; leaving native editor alone");
                     editor_warned = true;
@@ -431,10 +505,10 @@ private:
             }
             if (pressed & kSquare) {
                 const auto mem = mod.memory();
-                const auto base = mem.read<openrac::gaddr>(mod.relocate(kResidentBase));
-                if (guest_range(base, kEditorObjectOffset + kEditorCursorOffset + 4)) {
+                const auto base = mem.read<openrac::gaddr>(mod.relocate(addresses.kResidentBase));
+                if (guest_range(base, addresses.kEditorObjectOffset + kEditorCursorOffset + 4)) {
                     const auto cursor = mem.read<std::int32_t>(
-                        base + kEditorObjectOffset + kEditorCursorOffset);
+                        base + addresses.kEditorObjectOffset + kEditorCursorOffset);
                     Slots slots{};
                     if (cursor >= 0 && cursor < 8 && read_editor_slots(slots)) {
                         // Native assignment targets cursor+1 (highlight 0
@@ -451,7 +525,7 @@ private:
     }
 
     std::uint32_t close_stamp() const {
-        return mod.memory().read<std::uint32_t>(mod.relocate(kWheelCloseFrame));
+        return mod.memory().read<std::uint32_t>(mod.relocate(addresses.kWheelCloseFrame));
     }
 
     // Keep the last visible extra page published during the native closing
@@ -469,8 +543,8 @@ private:
             return true;
         }
         const auto mem = mod.memory();
-        const auto state = mem.read<std::int32_t>(mod.relocate(kGameState));
-        const auto arg = mem.read<std::int32_t>(mod.relocate(kStateArg));
+        const auto state = mem.read<std::int32_t>(mod.relocate(addresses.kGameState));
+        const auto arg = mem.read<std::int32_t>(mod.relocate(addresses.kStateArg));
         const bool wheel_or_fade = rac2_close::context(
             status.phase == OPENRAC_PLAY_MENU,
             status.phase == OPENRAC_PLAY_PLAYING, state, arg);
@@ -493,7 +567,7 @@ private:
         if (frame) ++closing_frames;
         if (committed || !wheel_or_fade || closing_frames >= kMaxClosingFrames) {
             if (committed) {
-                const auto selected = mem.read<std::int32_t>(mod.relocate(kWheelClosedSelection));
+                const auto selected = mem.read<std::int32_t>(mod.relocate(addresses.kWheelClosedSelection));
                 const auto& page = banks.slots(banks.active_page());
                 const auto expected = selected >= 0 && selected < static_cast<int>(page.size())
                     ? page[static_cast<std::size_t>(selected)] : 0;
@@ -501,9 +575,9 @@ private:
                          " on page " + std::to_string(page_index(banks.active_page()) + 1) +
                          "; expected item " + std::to_string(expected) +
                          "; pending item " +
-                         std::to_string(mem.read<std::int32_t>(mod.relocate(kPendingItem))) +
+                         std::to_string(mem.read<std::int32_t>(mod.relocate(addresses.kPendingItem))) +
                          "; equipped item " +
-                         std::to_string(mem.read<std::int32_t>(mod.relocate(kEquippedItem))) +
+                         std::to_string(mem.read<std::int32_t>(mod.relocate(addresses.kEquippedItem))) +
                          "; closing frames " + std::to_string(closing_frames));
             } else {
                 mod.warn("RAC2: closing projection ended without observed commit; state=" +
@@ -518,9 +592,9 @@ private:
         // frame callbacks: the game's selection may happen on a later tick
         // even if no further pad report is received.
         if (!projection_active) {
-            const auto primary = mem.read<Slots>(mod.relocate(kNativeSlots));
+            const auto primary = mem.read<Slots>(mod.relocate(addresses.kNativeSlots));
             auto page = banks.slots(banks.active_page());
-            const auto owned = mem.read<rac2_inventory::Owned>(mod.relocate(kInventoryOwned));
+            const auto owned = mem.read<rac2_inventory::Owned>(mod.relocate(addresses.kInventoryOwned));
             for (auto& item : page)
                 if (!rac2_inventory::is_owned(owned, item)) item = 0;
             if (!valid_game_slots(primary, kRac2MaxItemId) ||
@@ -537,8 +611,8 @@ private:
     bool native_wheel_menu(const openrac_play_status& status) const {
         if (mod.loaded_level() < 0 || status.phase != OPENRAC_PLAY_MENU) return false;
         const auto mem = mod.memory();
-        return mem.read<std::int32_t>(mod.relocate(kGameState)) == kDialogState &&
-               mem.read<std::int32_t>(mod.relocate(kStateArg)) == kQuickSelectArg;
+        return mem.read<std::int32_t>(mod.relocate(addresses.kGameState)) == kDialogState &&
+               mem.read<std::int32_t>(mod.relocate(addresses.kStateArg)) == kQuickSelectArg;
     }
 
     bool wheel_phase(const openrac_play_status& status) {
@@ -549,8 +623,8 @@ private:
         }
         if (status.phase == OPENRAC_PLAY_MENU) {
             const auto mem = mod.memory();
-            const auto state = mem.read<std::int32_t>(mod.relocate(kGameState));
-            const auto arg = mem.read<std::int32_t>(mod.relocate(kStateArg));
+            const auto state = mem.read<std::int32_t>(mod.relocate(addresses.kGameState));
+            const auto arg = mem.read<std::int32_t>(mod.relocate(addresses.kStateArg));
             const bool quick = state == kDialogState && arg == kQuickSelectArg;
             if (quick && !native_seen) {
                 native_seen = true;
@@ -583,11 +657,11 @@ private:
     void sync_inventory() {
         if (banks.page_count() < 2 || mod.loaded_level() == kLoadMenuLevel) return;
         const auto mem = mod.memory();
-        const auto primary = mem.read<Slots>(mod.relocate(kNativeSlots));
+        const auto primary = mem.read<Slots>(mod.relocate(addresses.kNativeSlots));
         if (!valid_game_slots(primary, kRac2MaxItemId)) return;
         banks.set_primary(primary);
-        const auto order = mem.read<rac2_inventory::Order>(mod.relocate(kInventoryOrder));
-        const auto owned = mem.read<rac2_inventory::Owned>(mod.relocate(kInventoryOwned));
+        const auto order = mem.read<rac2_inventory::Order>(mod.relocate(addresses.kInventoryOrder));
+        const auto owned = mem.read<rac2_inventory::Owned>(mod.relocate(addresses.kInventoryOwned));
         // The native list has six-bit IDs and ownership flags. Exclude
         // entries the native ring editor would reject (no icon / 0xEA7E).
         auto eligible = owned;
@@ -638,7 +712,7 @@ private:
 
     int native_save_slot() const {
         const auto mem = mod.memory();
-        const auto state = mod.relocate(kMemcardState);
+        const auto state = mod.relocate(addresses.kMemcardState);
         if (!guest_range(state, kActiveCardOffset + sizeof(std::int32_t))) return -1;
         const auto card = mem.read<std::int32_t>(state + kActiveCardOffset);
         if (card < 0 || card > 1) return -1;
@@ -711,9 +785,9 @@ private:
     // native update/draw code: pages[page_index].
     openrac::gaddr live_cache() const {
         const auto mem = mod.memory();
-        const auto count_addr = mod.relocate(kRadialSlotCount);
-        const auto index_addr = mod.relocate(kRadialPageIndex);
-        const auto pages_addr = mod.relocate(kRadialPages);
+        const auto count_addr = mod.relocate(addresses.kRadialSlotCount);
+        const auto index_addr = mod.relocate(addresses.kRadialPageIndex);
+        const auto pages_addr = mod.relocate(addresses.kRadialPages);
         if (!guest_range(count_addr, 4) || !guest_range(index_addr, 4) ||
             !guest_range(pages_addr, 4)) return 0;
         if (mem.read<std::int32_t>(count_addr) != 8 ||
@@ -728,8 +802,8 @@ private:
     // indexed by g_item_slot_to_record. Use executable-to-active relocation.
     std::uint32_t icon_for(std::int32_t item) const {
         const auto mem = mod.memory();
-        const auto map = mod.relocate(kItemMap);
-        const auto records = mod.relocate(kItemRecords);
+        const auto map = mod.relocate(addresses.kItemMap);
+        const auto records = mod.relocate(addresses.kItemRecords);
         if (item < 0 || item > kRac2MaxItemId ||
             !guest_range(map, kRac2MaxItemId + 1)) return 0;
         const auto mapping = mem.read<std::uint8_t>(map + static_cast<openrac::gaddr>(item));
@@ -764,8 +838,8 @@ private:
                              ", cache icon " + std::to_string(cache[i].icon) +
                              ", expected icon " + std::to_string(expected) +
                              ", live cache " + std::to_string(cache_addr) +
-                             ", relocated cache " + std::to_string(mod.relocate(kHudCache)) +
-                             ", records " + std::to_string(mod.relocate(kItemRecords)) +
+                             ", relocated cache " + std::to_string(mod.relocate(addresses.kHudCache)) +
+                             ", records " + std::to_string(mod.relocate(addresses.kItemRecords)) +
                              "; skipping extra page");
                     warned_cache = true;
                 }
@@ -790,7 +864,7 @@ private:
         previous_cache = cache;
         published_slots = secondary;
         published_cache = replacement;
-        projected_slots = mod.relocate(kNativeSlots);
+        projected_slots = mod.relocate(addresses.kNativeSlots);
         projected_cache = cache_addr;
         projected_loads = loads;
         mem.write(projected_slots, secondary);
@@ -829,6 +903,7 @@ private:
     }
 
     openrac::Mod& mod;
+    const AddressProfile& addresses;
     SlotStore store;
     SlotStore custom_store;
     Banks banks;
@@ -867,8 +942,6 @@ std::unique_ptr<Runtime> runtime;
 } // namespace
 
 void load_rac2(openrac::Mod& mod) {
-    if (mod.version() != "ntsc")
-        throw openrac::Error("RAC2 support is currently NTSC-U v1.01 only");
     if (!mod.has_overlay_phases())
         throw openrac::Error("RAC2 requires OpenRAC mod API 1.31+");
     runtime = std::make_unique<Runtime>(mod);
@@ -887,6 +960,7 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.0: RAC2 NTSC-U Quick Select enabled");
+    mod.info("Expanded Quick Select 2.0.1-dev1: RAC2 Quick Select enabled (disc " +
+             std::string(mod.version()) + "; PAL/NTSC2 experimental)");
 }
 } // namespace expanded_quick_select

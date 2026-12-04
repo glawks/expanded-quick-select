@@ -1,6 +1,6 @@
 # RAC2 support in Expanded Quick Select 2.0
 
-RAC2 NTSC-U v1.01 is supported. PAL and NTSC-U v2 are not supported. Install and enable EQS in RAC2 in the OpenRAC launcher; no additional activation setting is required.
+RAC2 NTSC-U v1.01 is supported. PAL and NTSC-U v2.00 are experimental on this branch. Separate address profiles use OpenRAC release maps and region-specific editor callbacks; some addresses are derived from data-move runs. Use disposable saves until gameplay and persistence are verified. Extra-wheel sidecars for these discs are isolated from NTSC-U v1.01. Install and enable EQS in RAC2 in the OpenRAC launcher; no additional activation setting is required.
 
 Gameplay: hold Triangle or the mapped Quick Select key; L1/R1 change pages. Extra wheels initially auto-populate from eligible owned weapons. In the native pause Quick Select editor, use L2/R2 or the configurable Z/X keys to switch pages, and Square or Delete to clear the highlighted slot. Native assignment and slot navigation remain unchanged.
 

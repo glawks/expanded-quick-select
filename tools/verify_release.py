@@ -102,7 +102,7 @@ def verify(tag: str, dist: Path, root: Path) -> None:
             raise ValueError("Font generator licence mismatch")
         if archive.read("LICENSE.THIRD_PARTY_NOTICES.md") != (root / "THIRD_PARTY_NOTICES.md").read_bytes():
             raise ValueError("Third-party notices mismatch")
-        if manifest.get("games") != {"rac1": ["pal", "ntsc"], "rac2": ["ntsc"]}:
+        if manifest.get("games") != {"rac1": ["pal", "ntsc"], "rac2": ["ntsc", "pal", "ntsc2"]}:
             raise ValueError("Unexpected supported game versions")
         actions = {a["id"]: a for a in
                    json.loads(archive.read("touch/quick-select.json"))["contexts"]["menu"]["actions"]}

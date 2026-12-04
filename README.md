@@ -8,7 +8,7 @@ Adds up to **eight independently configurable eight-slot Quick Select wheels** (
 | --- | --- | --- |
 | Ratchet & Clank | PAL, NTSC-U | Supported; Windows NTSC-U tested in-game |
 | Going Commando | NTSC-U v1.01 | Supported; Windows tested |
-| Going Commando | PAL, NTSC-U v2 | Not supported |
+| Going Commando | PAL, NTSC-U v2.00 | Experimental; not gameplay-tested |
 
 OpenRAC mod API **1.31+** is required. API 1.41+ enables the RAC1 Oxanium gameplay label; earlier supported runtimes use native text. API 1.42+ is required for optional cross-platform Weapon Wheel Pause integration.
 
