@@ -24,7 +24,7 @@
 namespace expanded_quick_select {
 namespace {
 
-// Experimental disc-specific addresses: OpenRAC rac2-{ntsc,pal,ntsc2}/host/rac2_addresses.h,
+// Disc-specific addresses: OpenRAC rac2-{ntsc,pal,ntsc2}/host/rac2_addresses.h,
 // rac2_version.h and release/data_moves.tsv; editor object/callback offsets from rac2-decomp.
 // Data-move runs are candidate mappings, not proof of in-game parity.
 struct AddressProfile {
@@ -1012,7 +1012,7 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.1-dev4: RAC2 Quick Select enabled (disc " +
-             std::string(mod.version()) + "; PAL/NTSC2 experimental)");
+    mod.info("Expanded Quick Select 2.0.1: RAC2 Quick Select enabled (disc " +
+             std::string(mod.version()) + ")");
 }
 } // namespace expanded_quick_select

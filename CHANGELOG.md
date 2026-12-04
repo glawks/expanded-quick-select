@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.1
+
+- Added RAC2 PAL and NTSC-U v2.00 support, including regional gameplay and editor address profiles and per-level editor callback detection.
+- Isolated additional-wheel layouts by RAC2 disc version while retaining existing NTSC-U v1.01 data.
+- Fixed the RAC2 gameplay page indicator appearing before the native wheel opens, including when interacting with vendors.
+- Page indicator visibility follows the native HUD wheel fade independently of the Quick Select pause setting.
+- Preserved RAC1 support and existing save/weapon-selection behaviour.
+
+RAC2 PAL and NTSC-U v2.00 have been tested in-game on Windows. Other platforms require further gameplay testing.
+
 ## 2.0.0
 
 - Reworked native Quick Select integration for RAC1.

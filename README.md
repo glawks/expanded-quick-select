@@ -8,7 +8,7 @@ Adds up to **eight independently configurable eight-slot Quick Select wheels** (
 | --- | --- | --- |
 | Ratchet & Clank | PAL, NTSC-U | Supported; Windows NTSC-U tested in-game |
 | Going Commando | NTSC-U v1.01 | Supported; Windows tested |
-| Going Commando | PAL, NTSC-U v2.00 | Experimental; not gameplay-tested |
+| Going Commando | PAL, NTSC-U v2.00 | Supported; Windows tested |
 
 OpenRAC mod API **1.31+** is required. API 1.41+ enables the RAC1 Oxanium gameplay label; earlier supported runtimes use native text. API 1.42+ is required for optional cross-platform Weapon Wheel Pause integration.
 
@@ -31,13 +31,13 @@ The combined package includes Windows x86-64, Linux x86-64/ARM64, macOS ARM64/In
 | RAC2 clear highlighted slot | Square | Delete by default |
 | Select/assign slots | Native controls | Native mouse/keyboard controls where supported |
 
-The gameplay wheel starts on page 1 and cycles in both directions. RAC2 gameplay and editor prompts follow the active device. RAC2 editor keyboard binds can be configured in the mod settings; native L1/R1 slot-rotation labels belong to OpenRAC/the game. RAC1 uses its existing native editor controls.
+The gameplay wheel starts on page 1 and cycles in both directions. RAC2 gameplay and editor prompts follow the active device. The gameplay page indicator follows the native wheel's visibility with Quick Select pause enabled or disabled. RAC2 editor keyboard binds can be configured in the mod settings; native L1/R1 slot-rotation labels belong to OpenRAC/the game. RAC1 uses its existing native editor controls.
 
 For RAC1 Android Action-button touch mode, contextual L2/R2 page buttons are available in the editor when two or more wheels are configured. Classic touch mode uses standard virtual L2/R2 buttons.
 
 ## Saving and existing saves
 
-Page 1 remains in the game's native save. Pages 2–8 are stored in persistent mod data separately per game and save slot. RAC2 extra wheels initially fill from eligible owned weapons, and custom layouts (including intentionally empty slots) are preserved. RAC2 can fall back to native memory-card slot detection or use manual profiles. See [RAC2 support notes](docs/RAC2-DEV.md).
+Page 1 remains in the game's native save. Pages 2–8 are stored in persistent mod data separately per game and save slot. RAC2 extra-wheel data is isolated by disc version. RAC2 extra wheels initially fill from eligible owned weapons, and custom layouts (including intentionally empty slots) are preserved. RAC2 can fall back to native memory-card slot detection or use manual profiles. See [RAC2 support notes](docs/RAC2-DEV.md).
 
 Reducing the number of wheels does not erase hidden pages. Disabling the mod does not delete extra-wheel data. Keep the mod-data folder when reinstalling or upgrading. Existing RAC1 sidecar layouts are retained.
 
