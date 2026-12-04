@@ -42,6 +42,13 @@ int main() {
     static_assert(close::show_gameplay_hint(true, true, 2));
     static_assert(!close::show_gameplay_hint(true, false, 2));
     static_assert(!close::show_gameplay_hint(true, true, 1));
+    static_assert(close::visible_hud_slot(0x20, 0, 0x20, 0x1234, 0x1234, 1));
+    static_assert(close::visible_hud_slot(0x20, 0, 0x20, 0x1234, 0x1234, 8));
+    static_assert(!close::visible_hud_slot(0x20, 0, 0x20, 0x1234, 0x1234, 0));
+    static_assert(!close::visible_hud_slot(0x20, 0, 0x20, 0x1234, 0x1234, 9));
+    static_assert(!close::visible_hud_slot(0x20, 0xffff, 0, 0x1234, 0, 8));
+    static_assert(!close::visible_hud_slot(0x20, 0, 0x20, 0x1234, 0x5678, 8));
+    static_assert(!close::visible_hud_slot(0, 0, 0x20, 0x1234, 0x1234, 8));
     namespace ri = expanded_quick_select::rac2_input;
     namespace kb = expanded_quick_select::rac2_keyboard;
     assert(kb::editor_buttons(true,false,false)==ri::kL2);

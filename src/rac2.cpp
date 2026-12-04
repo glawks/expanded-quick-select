@@ -30,6 +30,7 @@ namespace {
 struct AddressProfile {
     openrac::gaddr kNativeSlots;
     openrac::gaddr kHudCache;
+    openrac::gaddr kHudElements;
     openrac::gaddr kRadialPages;
     openrac::gaddr kRadialPageIndex;
     openrac::gaddr kRadialSlotCount;
@@ -55,6 +56,7 @@ struct AddressProfile {
 constexpr AddressProfile kNtsc{
     0x001A73B8u, // kNativeSlots
     0x00255170u, // kHudCache
+    0x00255330u, // kHudElements
     0x001B18D4u, // kRadialPages
     0x001A8D48u, // kRadialPageIndex
     0x001B18D0u, // kRadialSlotCount
@@ -78,6 +80,7 @@ constexpr AddressProfile kNtsc{
 constexpr AddressProfile kPal{
     0x001A7438u, // kNativeSlots
     0x00255170u, // kHudCache
+    0x00255330u, // kHudElements
     0x001B18D4u, // kRadialPages
     0x001A8DF8u, // kRadialPageIndex
     0x001B18D0u, // kRadialSlotCount
@@ -101,6 +104,7 @@ constexpr AddressProfile kPal{
 constexpr AddressProfile kNtsc2{
     0x001A73B8u, // kNativeSlots
     0x002550F0u, // kHudCache
+    0x002552B0u, // kHudElements
     0x001B185Cu, // kRadialPages
     0x001A8D48u, // kRadialPageIndex
     0x001B1858u, // kRadialSlotCount
@@ -221,7 +225,7 @@ public:
         const auto status = mod.play_status();
         // A press can start a speculative bank session before the native wheel
         // opens (or can open a vendor instead). Never show its gameplay label yet.
-        if (!native_wheel_menu(status) && visible_page.load(std::memory_order_relaxed) > 0)
+        if (!native_wheel_visible(status) && visible_page.load(std::memory_order_relaxed) > 0)
             visible_page.store(0, std::memory_order_relaxed);
         if (handle_close(status, triangle, false)) {
             if (closing) rac2_input::consume_page_buttons(report, size);
@@ -274,7 +278,7 @@ public:
 
     void on_frame() {
         const auto status = mod.play_status();
-        if (!native_wheel_menu(status) && visible_page.load(std::memory_order_relaxed) > 0)
+        if (!native_wheel_visible(status) && visible_page.load(std::memory_order_relaxed) > 0)
             visible_page.store(0, std::memory_order_relaxed);
         if (handle_close(status, last_triangle, true)) return;
         restore();
@@ -296,7 +300,7 @@ public:
             wheel.before_update(banks, false, last_l1, last_r1);
             if (status.phase == OPENRAC_PLAY_PLAYING) sync_inventory();
         }
-        visible_page.store(rac2_close::show_gameplay_hint(native_wheel_menu(status),
+        visible_page.store(rac2_close::show_gameplay_hint(native_wheel_visible(status),
                                                         banks.wheel_open(), banks.page_count())
             ? static_cast<int>(page_index(banks.active_page()) + 1) : 0,
             std::memory_order_relaxed);
@@ -631,6 +635,29 @@ private:
         }
         last_triangle = triangle;
         return true;
+    }
+
+    // Native HUD slot 3 (0x23 = slot 3 + 0x20 flag) is registered by both
+    // paused and unpaused Quick Select. The two native wheel draw routines
+    // use the same fade byte at +0x70, ramping from 0 to 8.
+    // g_hud_elements: rac2-decomp/include/names/executable.h, regional
+    // rac2_version.h maps. Setup/layout: src/game/00288D88-g8.c and
+    // 00288D88.c. Do not alter the HUD record or the gameplay session.
+    bool native_wheel_visible(const openrac_play_status& status) const {
+        if (mod.loaded_level() < 0 ||
+            (status.phase != OPENRAC_PLAY_PLAYING && !native_wheel_menu(status)))
+            return false;
+        const auto base = mod.relocate(addresses.kHudElements);
+        if (!guest_range(base, 4 * 0x90)) return false;
+        const auto slot = base + 3 * 0x90;
+        const auto mem = mod.memory();
+        return rac2_close::visible_hud_slot(
+            mem.read<std::uint32_t>(slot + 0x04),
+            mem.read<std::uint32_t>(slot + 0x20),
+            mem.read<std::uint32_t>(slot + 0x24),
+            mem.read<openrac::gaddr>(slot + 0x18),
+            mem.read<openrac::gaddr>(slot + 0x38),
+            mem.read<std::uint8_t>(slot + 0x70));
     }
 
     bool native_wheel_menu(const openrac_play_status& status) const {
@@ -985,7 +1012,7 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.1-dev3: RAC2 Quick Select enabled (disc " +
+    mod.info("Expanded Quick Select 2.0.1-dev4: RAC2 Quick Select enabled (disc " +
              std::string(mod.version()) + "; PAL/NTSC2 experimental)");
 }
 } // namespace expanded_quick_select
