@@ -513,7 +513,7 @@ void load(openrac::Mod& mod) {
         throw openrac::Error("Expanded Quick Select touch controls require OpenRAC mod API 1.13+");
     runtime = std::make_unique<Runtime>(mod);
     Runtime& r = *runtime;
-    r.overlay_label.init(mod);
+    if (!mod.setting<bool>("native_page_text")) r.overlay_label.init(mod);
     mod.on_frame([&r]() {
         const auto status=r.mod.play_status();
         if (!r.banks.wheel_open() || r.editor.active() ||
