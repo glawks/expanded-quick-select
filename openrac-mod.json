@@ -77,6 +77,16 @@
       "description": "Number of Quick Select pages (1-8). Restart the game after changing."
     },
     {
+      "key": "native_page_text",
+      "name": "Use native page indicator font",
+      "type": "bool",
+      "default": false,
+      "games": [
+        "rac1"
+      ],
+      "description": "Use the original game font for the standalone RAC1 gameplay wheel instead of Oxanium. Weapon Wheel Pause controls its own font when it owns the wheel. Restart after changing."
+    },
+    {
       "key": "rac2_layout_profile",
       "name": "RAC2 layout profile",
       "type": "choice",
