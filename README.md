@@ -17,7 +17,8 @@ OpenRAC mod API **1.31+** is required. API 1.41+ enables the RAC1 Oxanium gamepl
 1. Install the combined ZIP from [GitHub Releases](https://github.com/glawks/expanded-quick-select/releases) in the OpenRAC launcher, or install by repository URL: `https://github.com/glawks/expanded-quick-select`.
 2. Enable Expanded Quick Select in Mods.
 3. Set Weapon wheels to 1–8 (default 2). EQS activates automatically for the supported game in which it is installed and enabled. RAC1 and RAC2 are installed separately in OpenRAC.
-4. Restart the game after changing settings.
+4. For the standalone RAC1 gameplay wheel, optionally enable **Use native page indicator font** to use the original game text instead of Oxanium (default off). Weapon Wheel Pause controls its own font when it owns the wheel; RAC2 is unchanged.
+5. Restart the game after changing settings.
 
 The combined package includes Windows x86-64, Linux x86-64/ARM64, macOS ARM64/Intel and Android ARM64. OpenRAC selects the appropriate library.
 
