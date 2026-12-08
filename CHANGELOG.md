@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added a RAC1 setting, "Use in-game font for page label", to draw the page label under the weapon wheel in the game's native font instead of Oxanium.
+
 ## 2.0.1
 
 - Added RAC2 PAL and NTSC-U v2.00 support, including regional gameplay and editor address profiles and per-level editor callback detection.

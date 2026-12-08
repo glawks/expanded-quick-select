@@ -513,7 +513,10 @@ void load(openrac::Mod& mod) {
         throw openrac::Error("Expanded Quick Select touch controls require OpenRAC mod API 1.13+");
     runtime = std::make_unique<Runtime>(mod);
     Runtime& r = *runtime;
-    r.overlay_label.init(mod);
+    // Leaving the Oxanium overlay uninitialised makes every publish fail,
+    // so the gameplay label falls back to the game's own text renderer.
+    if (mod.setting<bool>("native_font")) mod.info("EQS: in-game font selected for page label");
+    else r.overlay_label.init(mod);
     mod.on_frame([&r]() {
         const auto status=r.mod.play_status();
         if (!r.banks.wheel_open() || r.editor.active() ||
