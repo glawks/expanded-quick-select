@@ -139,6 +139,16 @@
       "description": "Keyboard/mouse only, while the RAC2 Quick Select editor is active. Restart the game after changing."
     },
     {
+      "key": "native_font",
+      "name": "Use in-game font for page label",
+      "type": "bool",
+      "default": false,
+      "games": [
+        "rac1"
+      ],
+      "description": "Draw the page label under the weapon wheel in the game's own font instead of Oxanium. Restart the game after changing."
+    },
+    {
       "key": "debug_logging",
       "name": "Diagnostic logging",
       "type": "bool",
