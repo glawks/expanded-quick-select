@@ -8,9 +8,13 @@ static int page(uint32_t event,uint32_t held,eqs_wheel_page_v2* out) {
     out->page_index=(held&8)?1:0; out->page_count=2; return 1;
 }
 static int ready(){return 1;}
+static int native_font(){return 1;}
 int main(){
     static_assert(std::is_standard_layout_v<eqs_wheel_service_v1>);
     static_assert(std::is_standard_layout_v<eqs_wheel_owner_v1>);
+    static_assert(std::is_standard_layout_v<eqs_label_style_v1>);
+    eqs_label_style_v1 l{sizeof(l),native_font};
+    if(l.size<sizeof(eqs_label_style_v1) || !l.native_font()) return 1;
     eqs_wheel_service_v1 s{sizeof(s),page};
     eqs_wheel_owner_v1 o{sizeof(o),ready};
     eqs_wheel_page_v2 p{}; p.size=sizeof(p);

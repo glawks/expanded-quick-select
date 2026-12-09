@@ -498,7 +498,8 @@ int compat_get_state(eqs_compat_state_v1* out) {
         ? static_cast<std::uint32_t>(eqs::page_index(r.editor.active_page()))
         : EQS_COMPAT_NO_PAGE;
     state.flags = (r.banks.wheel_open() ? EQS_COMPAT_GAMEPLAY_OPEN : 0u)
-                | (r.editor.active() ? EQS_COMPAT_EDITOR_OPEN : 0u);
+                | (r.editor.active() ? EQS_COMPAT_EDITOR_OPEN : 0u)
+                | (r.native_font ? EQS_COMPAT_NATIVE_FONT : 0u);
     *out = state;
     return 1;
 }
@@ -521,6 +522,11 @@ int service_page(uint32_t event, uint32_t held, eqs_wheel_page_v2* out) {
     catch (...) { return 0; }
 }
 const eqs_wheel_service_v1 page_service{sizeof(eqs_wheel_service_v1), service_page};
+
+// Lets the wheel owner (Weapon Wheel Pause) follow the "native_font" setting
+// for the label it draws. Read live, so launcher changes apply at once.
+int service_native_font() { return runtime && runtime->native_font ? 1 : 0; }
+const eqs_label_style_v1 label_service{sizeof(eqs_label_style_v1), service_native_font};
 
 void load(openrac::Mod& mod) {
     if (mod.game() == "rac2") {
@@ -557,6 +563,8 @@ void load(openrac::Mod& mod) {
     });
     if (mod.has_services()) {
         page_service_registered = mod.provide(EQS_WHEEL_SERVICE, EQS_WHEEL_SERVICE_VERSION, page_service);
+        if (!mod.provide(EQS_LABEL_SERVICE, EQS_LABEL_SERVICE_VERSION, label_service))
+            mod.warn("EQS: could not register label-style service");
         if (page_service_registered) {
             mod.on_mods_loaded([&mod]() {
                 const auto* owner = mod.service<eqs_wheel_owner_v1>(WWP_WHEEL_SERVICE, EQS_WHEEL_SERVICE_VERSION);

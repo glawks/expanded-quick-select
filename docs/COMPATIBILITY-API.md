@@ -22,6 +22,19 @@ and `editor_page`, and flags for whether each screen is open. An inactive
 page has value `EQS_COMPAT_NO_PAGE`. `get_slots(page)` returns a copy
 of eight **native** item IDs for that configured page.
 
+Since 2.0.2, `flags` also carries `EQS_COMPAT_NATIVE_FONT` while the player
+has chosen the game's own font for the page label.
+
+## Label style service (2.0.2+)
+
+A mod that draws the page label itself (the Weapon Wheel Pause wheel owner)
+can follow the same choice through OpenRAC's service API:
+`mod.service<eqs_label_style_v1>(EQS_LABEL_SERVICE, EQS_LABEL_SERVICE_VERSION)`
+(see `wheel_bridge.h`). Check `size >= sizeof(eqs_label_style_v1)` and a
+non-null `native_font`, then call `native_font()` each time the label is drawn:
+it follows launcher changes while the game runs. When it returns 1, draw with
+the game's font instead of Oxanium. If the service is absent, keep Oxanium.
+
 ## Custom-weapon boundary
 
 This read-only interface does **not** distinguish original Walloper
