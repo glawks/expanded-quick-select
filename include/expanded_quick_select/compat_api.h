@@ -10,6 +10,8 @@ extern "C" {
 #define EQS_COMPAT_NO_PAGE UINT32_MAX
 #define EQS_COMPAT_GAMEPLAY_OPEN 1u
 #define EQS_COMPAT_EDITOR_OPEN 2u
+/* The player chose the game's own font for the page label (EQS 2.0.2+). */
+#define EQS_COMPAT_NATIVE_FONT 4u
 
 /* Every result uses zero-based page indices. EQS_COMPAT_NO_PAGE means inactive. */
 typedef struct eqs_compat_state_v1 {
