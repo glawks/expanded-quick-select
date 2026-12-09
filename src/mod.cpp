@@ -8,6 +8,7 @@
 #include "expanded_quick_select/compat_api.h"
 #include "expanded_quick_select/wheel_bridge.h"
 #include "overlay_label.hpp"
+#include <atomic>
 #include <algorithm>
 #include <cmath>
 #include "expanded_quick_select/hud_icon_compat.hpp"
@@ -62,6 +63,8 @@ struct Runtime {
     bool hud_draw_logged = false;
     bool hud_unavailable_logged = false;
     bool external_wheel = false;
+    // Draw the gameplay page label with the game's text instead of Oxanium.
+    std::atomic<bool> native_font{false};
     eqs::OverlayLabel overlay_label;
     // Acquired from the game's own menu-label hook when it runs.
     openrac::rac1::Menu_ItemText_Draw::fn menu_text_draw = nullptr;
@@ -114,6 +117,7 @@ struct Runtime {
         last_save_slot = slot;
     }
     bool publish_label(int x,int y,unsigned fade) {
+        if (native_font) return false;
         const auto lines=mod.memory().read<std::int32_t>(mod.relocate(shift ? 0x0013E504u : 0x0013E604u));
         const float sy=(lines==448 || lines==512) ? 448.f/lines : 1.f;
         return overlay_label.publish(static_cast<float>(x),y*sy,fade,
@@ -513,10 +517,20 @@ void load(openrac::Mod& mod) {
         throw openrac::Error("Expanded Quick Select touch controls require OpenRAC mod API 1.13+");
     runtime = std::make_unique<Runtime>(mod);
     Runtime& r = *runtime;
-    // Leaving the Oxanium overlay uninitialised makes every publish fail,
-    // so the gameplay label falls back to the game's own text renderer.
-    if (mod.setting<bool>("native_font")) mod.info("EQS: in-game font selected for page label");
-    else r.overlay_label.init(mod);
+    r.overlay_label.init(mod);
+    r.native_font = mod.setting<bool>("native_font");
+    if (r.native_font) mod.info("EQS: in-game font selected for page label");
+    // API 1.15+ reports launcher changes while the game runs, so the font
+    // switch applies without a restart. Older runtimes keep the start value.
+    if (mod.has_settings_set()) {
+        mod.on_settings([&r]() {
+            const bool native = r.mod.setting<bool>("native_font");
+            if (native == r.native_font) return;
+            r.native_font = native;
+            r.overlay_label.clear();
+            r.mod.info(std::string("EQS: page label font changed to ") + (native ? "in-game" : "Oxanium"));
+        });
+    }
     mod.on_frame([&r]() {
         const auto status=r.mod.play_status();
         if (!r.banks.wheel_open() || r.editor.active() ||

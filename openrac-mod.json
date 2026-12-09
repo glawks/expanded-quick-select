@@ -146,7 +146,7 @@
       "games": [
         "rac1"
       ],
-      "description": "Draw the page label under the weapon wheel in the game's own font instead of Oxanium. Restart the game after changing."
+      "description": "Draw the page label under the weapon wheel in the game's own font instead of Oxanium. Applies immediately on OpenRAC API 1.15+; older runtimes need a restart."
     },
     {
       "key": "debug_logging",

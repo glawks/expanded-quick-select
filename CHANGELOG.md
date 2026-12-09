@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Added a RAC1 setting, "Use in-game font for page label", to draw the page label under the weapon wheel in the game's native font instead of Oxanium.
+- Added a RAC1 setting, "Use in-game font for page label", to draw the page label under the weapon wheel in the game's native font instead of Oxanium. Changes apply while the game runs.
 
 ## 2.0.1
 
