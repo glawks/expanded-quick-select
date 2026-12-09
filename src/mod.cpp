@@ -45,11 +45,26 @@ static_assert(sizeof(HudEntry) == 28, "RAC1 HUD entry layout changed");
 struct Runtime {
     explicit Runtime(openrac::Mod& m)
         : mod(m), store(m.data_dir()), shift(m.version() == "ntsc" ? -0x100 : 0) {
-        const auto count = m.setting<std::string>("wheel_count");
+        banks.set_page_count(setting_page_count());
+    }
+    std::size_t setting_page_count() const {
+        const auto count = mod.setting<std::string>("wheel_count");
         // The launcher validates choice values; retain an older-mod
         // fallback in case of a manually edited settings file.
-        banks.set_page_count(count.size() == 1 && count[0] >= '1' && count[0] <= '8'
-                                 ? static_cast<std::size_t>(count[0] - '0') : 2);
+        return count.size() == 1 && count[0] >= '1' && count[0] <= '8'
+            ? static_cast<std::size_t>(count[0] - '0') : 2;
+    }
+    // A wheel-count change from the launcher waits until neither the
+    // gameplay wheel nor the pause editor is open, so no open page vanishes.
+    // The Weapon Wheel Pause bridge reads page_count on every event, so the
+    // new count reaches it from the next wheel opening.
+    void apply_pending_page_count() {
+        if (!pending_page_count || banks.wheel_open() || external_wheel || editor.active()) return;
+        const auto count = pending_page_count;
+        pending_page_count = 0;
+        if (count == banks.page_count()) return;
+        banks.set_page_count(count);
+        mod.info("EQS: weapon wheels changed to " + std::to_string(count));
     }
     openrac::Mod& mod;
     eqs::SlotStore store;
@@ -63,6 +78,7 @@ struct Runtime {
     bool hud_draw_logged = false;
     bool hud_unavailable_logged = false;
     bool external_wheel = false;
+    std::size_t pending_page_count = 0;
     // Draw the gameplay page label with the game's text instead of Oxanium.
     std::atomic<bool> native_font{false};
     eqs::OverlayLabel overlay_label;
@@ -524,6 +540,8 @@ void load(openrac::Mod& mod) {
     // switch applies without a restart. Older runtimes keep the start value.
     if (mod.has_settings_set()) {
         mod.on_settings([&r]() {
+            r.pending_page_count = r.setting_page_count();
+            r.apply_pending_page_count();
             const bool native = r.mod.setting<bool>("native_font");
             if (native == r.native_font) return;
             r.native_font = native;
@@ -532,6 +550,7 @@ void load(openrac::Mod& mod) {
         });
     }
     mod.on_frame([&r]() {
+        r.apply_pending_page_count();
         const auto status=r.mod.play_status();
         if (!r.banks.wheel_open() || r.editor.active() ||
             (status.phase!=OPENRAC_PLAY_PLAYING && status.phase!=OPENRAC_PLAY_MENU)) r.overlay_label.clear();

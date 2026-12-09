@@ -74,7 +74,7 @@
           "name": "8 wheels"
         }
       ],
-      "description": "Number of Quick Select pages (1-8). Restart the game after changing."
+      "description": "Number of Quick Select pages (1-8). RAC1 on OpenRAC API 1.15+ applies a change the next time the wheel or editor opens, including with Weapon Wheel Pause; RAC2 needs a restart."
     },
     {
       "key": "rac2_layout_profile",
