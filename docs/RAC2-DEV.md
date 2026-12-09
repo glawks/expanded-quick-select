@@ -1,4 +1,4 @@
-# RAC2 support in Expanded Quick Select 2.0.1
+# RAC2 support in Expanded Quick Select 2.0.2
 
 RAC2 NTSC-U v1.01, PAL and NTSC-U v2.00 are supported. Separate address profiles use OpenRAC release maps and region-specific editor callbacks. Extra-wheel sidecars for PAL and NTSC-U v2.00 are isolated from NTSC-U v1.01. Install and enable EQS in RAC2 in the OpenRAC launcher; no additional activation setting is required.
 

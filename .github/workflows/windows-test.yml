@@ -276,7 +276,7 @@ jobs:
 
           **Install:** Add the combined `expanded-quick-select-{version}.zip` to the OpenRAC launcher or install from this repository URL.
 
-          **New in 2.0.1:** Added RAC2 PAL and NTSC-U v2.00 support, including regional editor detection and separate per-disc layouts. Fixed the gameplay page indicator appearing before the native wheel opens or when opening vendors; it now follows the native wheel fade with or without Quick Select pause.
+          **New in 2.0.2:** RAC1 setting to draw the page label under the weapon wheel in the game's own font instead of Oxanium. In RAC1, the font setting and the Weapon wheels count now apply while the game runs (OpenRAC API 1.15+), including when Weapon Wheel Pause owns the wheel. New optional label-style service lets Weapon Wheel Pause follow the font setting.
 
           **Controls:** L1/R1 in gameplay; L2/R2 in the editor. RAC2 keyboard editor: Z/X change pages, Delete clears the highlighted slot (configurable). Install and enable EQS in each supported game separately.
 
