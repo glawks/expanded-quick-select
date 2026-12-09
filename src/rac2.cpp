@@ -1012,7 +1012,7 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.1: RAC2 Quick Select enabled (disc " +
+    mod.info("Expanded Quick Select 2.0.2: RAC2 Quick Select enabled (disc " +
              std::string(mod.version()) + ")");
 }
 } // namespace expanded_quick_select

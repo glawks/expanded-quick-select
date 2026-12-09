@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.2
 
 - Added a RAC1 setting, "Use in-game font for page label", to draw the page label under the weapon wheel in the game's native font instead of Oxanium. Changes apply while the game runs.
 - RAC1: changing Weapon wheels in the launcher now applies while the game runs (OpenRAC API 1.15+), including when Weapon Wheel Pause owns the wheel. The bridge already reports the page count on every event, so WWP picks it up from the next wheel opening.

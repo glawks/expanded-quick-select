@@ -2,7 +2,7 @@
   "format": 2,
   "id": "expanded-quick-select",
   "name": "Expanded Quick Select",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "author": "glawks",
   "description": "Up to eight independently editable Quick Select wheels for Ratchet & Clank and Going Commando (PAL, NTSC-U v1.01 and v2.00). Optional cross-platform Weapon Wheel Pause integration for RAC1.",
   "type": "native",

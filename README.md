@@ -45,7 +45,7 @@ Reducing the number of wheels does not erase hidden pages. Disabling the mod doe
 ## Compatibility
 
 - Standalone: neither game requires Weapon Wheel Pause.
-- RAC1: optional Weapon Wheel Pause 2.0.1 service integration on API 1.42+. The wheel owner draws the matching Oxanium label; EQS owns assignments. Both load orders have been tested on Windows NTSC-U.
+- RAC1: optional Weapon Wheel Pause 2.0.1 service integration on API 1.42+. The wheel owner draws the matching Oxanium label; EQS owns assignments. For the in-game font setting to apply to that label, Weapon Wheel Pause needs support for EQS's label-style service; older builds keep Oxanium. Both load orders have been tested on Windows NTSC-U.
 - The [read-only compatibility API](docs/COMPATIBILITY-API.md) remains available, including the native Walloper/Revolverator carrier-icon allowance. Separate logical custom-weapon assignments are not supported.
 - Earlier RAC1 Android builds have been reported working in-game. Linux/macOS, RAC1 PAL and other device configurations need further 2.0 gameplay testing; native compilation does not establish gameplay compatibility.
 
