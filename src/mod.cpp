@@ -43,8 +43,8 @@ struct HudEntry {
 };
 static_assert(sizeof(HudEntry) == 28, "RAC1 HUD entry layout changed");
 
-// Small native-font label: the game's small HUD font scaled to roughly the
-// 14-pixel Oxanium label, centred a little below the native print position.
+// Small native-font label: the game's own small HUD font (its smaller font
+// texture, so HD texture packs that replace it apply), at its native scale.
 constexpr float kSmallLabelScale = 1.0f;
 constexpr float kSmallLabelDrop = 8.0f;
 
@@ -148,8 +148,7 @@ struct Runtime {
         return overlay_label.publish(static_cast<float>(x),y*sy,fade,
             eqs::gameplay_page_hint(banks.active_page(),banks.page_count()));
     }
-    // The in-game font option: draw with the game's small HUD font at about
-    // the Oxanium label's size. OpenRAC hides HUD lines under menus, so this
+    // The in-game font option: draw with the game's small HUD font texture. OpenRAC hides HUD lines under menus, so this
     // is used only during play; otherwise the full-size print fallback runs.
     bool publish_small_native_label(int x, int y, unsigned fade, const std::string& message) {
         if (mod.play_status().phase != OPENRAC_PLAY_PLAYING) return false;

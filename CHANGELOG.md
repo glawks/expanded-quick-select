@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- RAC1: with "Use in-game font for page label" on, the gameplay page label now uses the game's small HUD font at about the Oxanium label's size instead of the large font. Paused or menu views keep the previous full-size fallback.
+- RAC1: with "Use in-game font for page label" on, the gameplay page label now uses the game's small HUD font instead of the large one, so HD GUI texture packs that replace the small font texture apply to it. Paused or menu views keep the previous full-size fallback.
 
 ## 2.0.2
 
