@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- RAC1: with "Use in-game font for page label" on, the gameplay page label now uses the game's small HUD font at about the Oxanium label's size instead of the large font. Paused or menu views keep the previous full-size fallback.
+
 ## 2.0.2
 
 - Added a RAC1 setting, "Use in-game font for page label", to draw the page label under the weapon wheel in the game's native font instead of Oxanium. Changes apply while the game runs.
