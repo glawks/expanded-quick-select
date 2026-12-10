@@ -46,7 +46,9 @@ static_assert(sizeof(HudEntry) == 28, "RAC1 HUD entry layout changed");
 // Small native-font label: the game's own small HUD font (its smaller font
 // texture, so HD texture packs that replace it apply), at its native scale.
 constexpr float kSmallLabelScale = 1.0f;
-constexpr float kSmallLabelDrop = 8.0f;
+// Centre the line where the Oxanium label sat: its top 22 px below the
+// print position, plus half of the small font's ~22 px line.
+constexpr float kSmallLabelDrop = 33.0f;
 
 struct Runtime {
     explicit Runtime(openrac::Mod& m)
