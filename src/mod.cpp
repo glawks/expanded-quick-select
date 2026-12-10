@@ -153,7 +153,11 @@ struct Runtime {
     // The in-game font option: draw with the game's small HUD font texture. OpenRAC hides HUD lines under menus, so this
     // is used only during play; otherwise the full-size print fallback runs.
     bool publish_small_native_label(int x, int y, unsigned fade, const std::string& message) {
-        if (mod.play_status().phase != OPENRAC_PLAY_PLAYING) return false;
+        const auto phase = mod.play_status().phase;
+        if (phase != OPENRAC_PLAY_PLAYING) {
+            log_label_path("native print (play phase " + std::to_string(phase) + ")");
+            return false;
+        }
         const auto lines = mod.memory().read<std::int32_t>(mod.relocate(shift ? 0x0013E504u : 0x0013E604u));
         const float screen_h = (lines == 448 || lines == 512) ? static_cast<float>(lines) : 448.f;
         openrac_hud_text line{};
@@ -165,9 +169,20 @@ struct Runtime {
         line.rgba[0] = line.rgba[1] = line.rgba[2] = 0xf0;
         line.rgba[3] = alpha;
         line.flags = OPENRAC_HUD_SMALL | OPENRAC_HUD_SHADOW;
-        if (!mod.hud_text_set({line})) return false;
+        if (!mod.hud_text_set({line})) {
+            log_label_path("native print (hud_text_set refused)");
+            return false;
+        }
+        log_label_path("small HUD font");
         hud_label_age = 0;
         return true;
+    }
+    std::string label_path_logged;
+    // Logged once per change so testers can report which renderer was used.
+    void log_label_path(const std::string& path) {
+        if (label_path_logged == path) return;
+        label_path_logged = path;
+        mod.info("EQS: in-game font page label drawn with " + path);
     }
     void age_small_native_label() {
         if (hud_label_age < 0) return;
