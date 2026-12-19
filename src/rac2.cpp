@@ -285,7 +285,9 @@ public:
         if (!native_wheel_visible(status) && visible_page.load(std::memory_order_relaxed) > 0)
             visible_page.store(0, std::memory_order_relaxed);
         if (handle_close(status, last_triangle, true)) return;
-        restore();
+        // Keep a shown extra page in the slots between pad reports while the wheel is open,
+        // so other mods' ticks (openrac-weapons names and binds custom slots) see that page.
+        if (!(projection_active && banks.wheel_open() && native_wheel_menu(status))) restore();
         if (handle_editor(status, 0, nullptr, 0, false)) return;
         if (!wheel_phase(status)) {
             cancel_wheel(last_l1, last_r1);
@@ -343,8 +345,10 @@ public:
         // Gameplay uses the existing mapped L1/R1 input, so its prompts come
         // from the host. Editor keys are a separate action, not L2/R2 emulation.
         const auto previous=editing && keys ? editor_left.label
+            : editing && sticks_page_editor() ? pad_prompt(OPENRAC_PAD_L3, "L3")
             : pad_prompt(editing ? OPENRAC_PAD_L2 : OPENRAC_PAD_L1, editing ? "L2" : "L1");
         const auto next=editing && keys ? editor_right.label
+            : editing && sticks_page_editor() ? pad_prompt(OPENRAC_PAD_R3, "R3")
             : pad_prompt(editing ? OPENRAC_PAD_R2 : OPENRAC_PAD_R1, editing ? "R2" : "R1");
         const auto message=rac2_keyboard::page_hint(
             static_cast<unsigned>(editing ? -page : page),
@@ -526,6 +530,7 @@ private:
         // Native menu mapping does not emit L2/R2 for keyboard input.
         // Add editor-only physical binds to our private held word, never
         // inject them into the native game's report.
+        if (sticks_page_editor()) held = rac2_input::editor_pages_on_sticks(held);
         held=static_cast<std::uint16_t>(held | editor_keyboard_buttons());
         if (!editor_active) {
             cancel_wheel(last_l1, last_r1);
@@ -593,7 +598,7 @@ private:
                     }
                 }
             }
-            consume(report, size, kL2 | kR2 | kSquare);
+            consume(report, size, sticks_page_editor() ? (kL3 | kR3 | kSquare) : (kL2 | kR2 | kSquare));
         }
         visible_page.store(-static_cast<int>(editor_page + 1), std::memory_order_relaxed);
         return true;
@@ -1042,6 +1047,8 @@ private:
             proxy_item = e.item;
         return proxy_item;
     }
+    // With openrac-weapons linked its Weapons grid owns L2/R2 in the editor: EQS uses L3/R3.
+    bool sticks_page_editor() const { return weapons != nullptr; }
     bool is_proxy(std::int32_t item) const { return item > 0 && catalog && item == proxy(); }
     std::uint32_t weapon_handle(const std::string& id) const {
         std::uint32_t h = 0;

@@ -1,5 +1,6 @@
 // Framework custom weapons (openrac-weapons) on RAC2 extra pages.
 #include "expanded_quick_select/banks.hpp"
+#include "expanded_quick_select/rac2_input.hpp"
 #include "expanded_quick_select/rac2_inventory.hpp"
 #include "expanded_quick_select/slot_store.hpp"
 #ifdef NDEBUG
@@ -78,5 +79,11 @@ int main() {
     assert(!store.load(2, eqs::Page::Secondary).has_value());
     std::error_code error;
     fs::remove_all(dir, error);
+
+    // With the framework, the editor pages on L3/R3; the pad's L2/R2 are left alone.
+    namespace in = eqs::rac2_input;
+    assert(in::editor_pages_on_sticks(in::kL3) == in::kL2);
+    assert(in::editor_pages_on_sticks(in::kR3 | in::kSquare) == (in::kR2 | in::kSquare));
+    assert(in::editor_pages_on_sticks(in::kL2 | in::kR2) == 0);
     return 0;
 }

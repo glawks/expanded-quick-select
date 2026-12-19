@@ -11,6 +11,17 @@ inline constexpr std::uint16_t kTriangle = 0x1000;
 inline constexpr std::uint16_t kL2 = 0x0100;
 inline constexpr std::uint16_t kR2 = 0x0200;
 inline constexpr std::uint16_t kSquare = 0x8000;
+inline constexpr std::uint16_t kL3 = 0x0002;
+inline constexpr std::uint16_t kR3 = 0x0004;
+// With openrac-weapons, L2/R2 page its Weapons grid in the editor, so EQS pages the
+// ring with L3/R3 instead: the stick clicks read as L2/R2 from here on, and the pad's own
+// L2/R2 are left to the framework.
+inline std::uint16_t editor_pages_on_sticks(std::uint16_t held) noexcept {
+    std::uint16_t out = static_cast<std::uint16_t>(held & ~(kL2 | kR2 | kL3 | kR3));
+    if (held & kL3) out = static_cast<std::uint16_t>(out | kL2);
+    if (held & kR3) out = static_cast<std::uint16_t>(out | kR2);
+    return out;
+}
 inline constexpr std::uint16_t kEditorExit = 0x0009 | 0x2000 | kTriangle; // Select, Start, Circle, Triangle
 inline constexpr std::uint16_t kShoulders = kL1 | kR1;
 
