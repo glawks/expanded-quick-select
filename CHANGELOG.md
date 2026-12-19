@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.0 (in development)
+
+- RAC2: optional support for openrac-weapons (the custom weapon framework, 0.53.0 or newer). When both mods are installed, owned custom weapons fill empty slots on wheels 2-8 the same way stock weapons do. They can be put in, moved and cleared in the Quick Select editor on any wheel, and picking one from the wheel puts it in hand.
+- Each custom weapon is saved by its id in `weapons/save-slot-N-page-M.txt`, next to the wheel's file. The wheel file itself keeps 0 in that slot, so EQS without the framework shows the slot empty and never writes the framework's item into the game.
+- The framework's item (33) is never treated as a stock weapon. A custom weapon's own icon no longer makes EQS refuse to show other wheels.
+- Neither mod requires the other. With an older framework, custom weapons stay off the extra wheels.
+
 ## 2.0.2
 
 - Added a RAC1 setting, "Use in-game font for page label", to draw the page label under the weapon wheel in the game's native font instead of Oxanium. Changes apply while the game runs.

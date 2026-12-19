@@ -81,6 +81,36 @@ std::optional<Slots> decode(const Bytes& bytes, std::int32_t max_item_id) {
     return slots;
 }
 
+bool replace_file(const fs::path& source, const fs::path& destination);
+
+// Writes `bytes` to `path` through a temporary file in the same folder.
+bool write_atomically(const fs::path& path, const char* bytes, std::size_t size) {
+    std::error_code error;
+    fs::create_directories(path.parent_path(), error);
+    if (error) return false;
+    static std::atomic<std::uint64_t> serial{0};
+    const auto unique = std::chrono::steady_clock::now().time_since_epoch().count();
+    const fs::path temporary = path.string() + "." + std::to_string(unique) + "." +
+        std::to_string(serial++) + ".tmp";
+    {
+        std::ofstream stream(temporary, std::ios::binary | std::ios::trunc);
+        if (!stream) return false;
+        stream.write(bytes, static_cast<std::streamsize>(size));
+        stream.flush();
+        const bool good = static_cast<bool>(stream);
+        stream.close();
+        if (!good || !stream) {
+            fs::remove(temporary, error);
+            return false;
+        }
+    }
+    if (!replace_file(temporary, path)) {
+        fs::remove(temporary, error);
+        return false;
+    }
+    return true;
+}
+
 bool replace_file(const fs::path& source, const fs::path& destination) {
 #ifdef _WIN32
     return ::MoveFileExW(source.c_str(), destination.c_str(),
@@ -160,6 +190,52 @@ bool SlotStore::save(int save_slot, Page page, const Slots& secondary) const {
         return false;
     }
     return true;
+}
+
+constexpr char kWeaponMagic[] = "EQSW1";
+constexpr std::size_t kMaxWeaponId = 96;
+
+WeaponIdStore::WeaponIdStore(fs::path dir) : dir_(std::move(dir)) {}
+
+bool WeaponIdStore::valid_id(const std::string& id) {
+    if (id.size() > kMaxWeaponId) return false;
+    for (const char c : id) {
+        const bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                        c == '-' || c == '_' || c == '/' || c == '.';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+fs::path WeaponIdStore::path_for(int save_slot, Page page) const {
+    return dir_ / ("save-slot-" + std::to_string(save_slot) + "-page-" +
+                   std::to_string(page_index(page) + 1) + ".txt");
+}
+
+std::optional<WeaponIds> WeaponIdStore::load(int save_slot, Page page) const {
+    if (!valid_slot(save_slot) || page_index(page) == 0 ||
+        page_index(page) >= kMaxPages || dir_.empty()) return std::nullopt;
+    std::ifstream stream(path_for(save_slot, page), std::ios::binary);
+    if (!stream) return std::nullopt;
+    std::string line;
+    if (!std::getline(stream, line) || line != kWeaponMagic) return std::nullopt;
+    WeaponIds ids;
+    for (auto& id : ids) {
+        if (!std::getline(stream, line) || !valid_id(line)) return std::nullopt;
+        id = line;
+    }
+    return ids;
+}
+
+bool WeaponIdStore::save(int save_slot, Page page, const WeaponIds& ids) const {
+    if (!valid_slot(save_slot) || page_index(page) == 0 ||
+        page_index(page) >= kMaxPages || dir_.empty()) return false;
+    std::string text = std::string(kWeaponMagic) + "\n";
+    for (const auto& id : ids) {
+        if (!valid_id(id)) return false;
+        text += id + "\n";
+    }
+    return write_atomically(path_for(save_slot, page), text.data(), text.size());
 }
 
 } // namespace expanded_quick_select
