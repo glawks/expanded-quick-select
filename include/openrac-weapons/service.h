@@ -1,4 +1,9 @@
-/* openrac-weapons' service for other mods. Version 1 (layout of openrac-weapons 0.41.0).
+/* The Custom Weapon Framework's service for other mods. Version 1 (layout of 0.41.0).
+ *
+ * The framework's mod id is custom-weapon-framework; before 0.57.0 it was openrac-weapons, and
+ * "openrac-weapons x.y.z" below means the framework's version x.y.z. A mod that should also work
+ * with a framework older than 0.57.0 can look for ORW_SERVICE_NAME_OLD when ORW_SERVICE_NAME is
+ * not found.
  *
  * SPDX-License-Identifier: MIT
  *
@@ -41,7 +46,8 @@
 extern "C" {
 #endif
 
-#define ORW_SERVICE_NAME "openrac-weapons/registry"
+#define ORW_SERVICE_NAME "custom-weapon-framework/registry"  /* since 0.57.0; before: "openrac-weapons/registry" */
+#define ORW_SERVICE_NAME_OLD "openrac-weapons/registry"            /* the framework before 0.57.0 (id openrac-weapons) */
 #define ORW_SERVICE_VERSION 1u
 
 #define ORW_OK 0
@@ -124,6 +130,11 @@ typedef struct orw_weapon_desc {
      * by 32 and made into 256 colours. The same as calling set_icon_pixels. Without either, the
      * look's icon. */
     const char* icon_picture;
+
+    /* Since openrac-weapons 0.56.0: rounds in one of the crates' ammo pickups for this weapon.
+     * 0 means an eighth of its ammo cap (at least 1). Custom weapons that use ammo share the
+     * crates' drops with the stock weapons (each about the same odds). */
+    int32_t pickup_ammo;
 } orw_weapon_desc;
 
 /* What the trigger callback is told each tick the weapon is in hand. */

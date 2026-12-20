@@ -71,9 +71,11 @@ EQS's new interop on every operating system or RAC1 PAL.
 
 The read-only API above remains available. Separately, EQS provides `expanded-quick-select/wheel-page` version 1 and discovers `weapon-wheel-pause/eqs-wheel-owner` version 1 using OpenRAC API 1.42. See `include/expanded_quick_select/wheel_bridge.h`. Both services are discovered after mod loading. This replaces the old Windows DLL-only wheel bridge, not the read-only API. Both compatible mods are required for this optional integration; either works alone. Tested in both load orders on Windows NTSC-U; other platforms need in-game testing.
 
-## openrac-weapons custom weapons (RAC2, 2.1.0+)
+## Custom Weapon Framework custom weapons (RAC2, 2.1.0+)
 
-EQS optionally uses the custom weapon framework's service, `openrac-weapons/registry` version 1
+EQS optionally uses the Custom Weapon Framework's service, `custom-weapon-framework/registry` version 1
+(framework 0.57.0+; 2.1.1+ also falls back to the old name `openrac-weapons/registry` of framework
+0.53 to 0.56)
 (header copied into `include/openrac-weapons/service.h`, MIT). It looks the service up in
 `on_mods_loaded` and uses it only if the table is large enough for the quick select calls added in
 openrac-weapons 0.53.0 (`slot_weapon`, `set_slot_weapon`, `claim_quick_select`). Neither mod

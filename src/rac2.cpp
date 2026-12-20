@@ -378,14 +378,14 @@ public:
         catalog = service;
         if (service->size < kWeaponSlotCalls || !service->find || !service->slot_weapon ||
             !service->set_slot_weapon || !service->claim_quick_select) {
-            mod.info("RAC2: openrac-weapons found, but it is older than 0.53.0: "
+            mod.info("RAC2: Custom Weapon Framework found, but it is older than 0.53.0: "
                      "its custom weapons stay off the extra wheels");
             return;
         }
         weapons = service;
         // With one wheel EQS places nothing, so the framework keeps giving weapons a slot.
         if (banks.page_count() >= 2) weapons->claim_quick_select(1);
-        mod.info("RAC2: openrac-weapons found: custom weapons can go on the extra wheels");
+        mod.info("RAC2: Custom Weapon Framework found: custom weapons can go on the extra wheels");
     }
 
 private:
@@ -1205,10 +1205,15 @@ void load_rac2(openrac::Mod& mod) {
     // Optional: openrac-weapons' custom weapons on the extra wheels. Either mod works alone.
     if (mod.has_services()) {
         mod.on_mods_loaded([&r, &mod]() {
-            r.link_weapons(mod.service<orw_service_v1>(ORW_SERVICE_NAME, ORW_SERVICE_VERSION));
+            // Custom Weapon Framework 0.57.0+ (custom-weapon-framework); before that it was
+            // openrac-weapons, whose service had the old name.
+            const auto* service = mod.service<orw_service_v1>(ORW_SERVICE_NAME, ORW_SERVICE_VERSION);
+            if (!service)
+                service = mod.service<orw_service_v1>(ORW_SERVICE_NAME_OLD, ORW_SERVICE_VERSION);
+            r.link_weapons(service);
         });
     }
-    mod.info("Expanded Quick Select 2.1.0: RAC2 Quick Select enabled (disc " +
+    mod.info("Expanded Quick Select 2.1.1: RAC2 Quick Select enabled (disc " +
              std::string(mod.version()) + ")");
 }
 } // namespace expanded_quick_select

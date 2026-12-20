@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.1
+
+- RAC2: finds the custom weapon framework under its new name, Custom Weapon Framework (mod id `custom-weapon-framework`, service `custom-weapon-framework/registry`, 0.57.0 or newer), and still finds the older `openrac-weapons` builds (0.53.0 to 0.56).
+
 ## 2.1.0 (20 Dec 2026)
 
 - RAC2: optional support for openrac-weapons (the custom weapon framework, 0.53.0 or newer). When both mods are installed, owned custom weapons fill empty slots on wheels 2-8 the same way stock weapons do. They can be put in, moved and cleared in the Quick Select editor on any wheel, and picking one from the wheel puts it in hand.
