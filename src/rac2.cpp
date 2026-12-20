@@ -8,9 +8,11 @@
 #include "expanded_quick_select/rac2_inventory.hpp"
 #include "expanded_quick_select/sessions.hpp"
 #include "expanded_quick_select/slot_store.hpp"
+#include "openrac-weapons/service.h"
 #include "openrac/games/rac2.hpp"
 #include "openrac/mod.hpp"
 #include <algorithm>
+#include <cstddef>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -167,6 +169,11 @@ struct CacheEntry {
 };
 static_assert(sizeof(CacheEntry) == 0x1C, "RAC2 cache layout changed");
 using Cache = std::array<CacheEntry, 8>;
+// openrac-weapons handles per slot (0: no custom weapon).
+using Handles = std::array<std::uint32_t, 8>;
+// The framework's quick select calls (openrac-weapons 0.53.0) end with claim_quick_select.
+constexpr std::size_t kWeaponSlotCalls =
+    offsetof(orw_service_v1, claim_quick_select) + sizeof(void*);
 
 struct KeyBindings {
     std::vector<int> keys;
@@ -201,6 +208,7 @@ public:
         : mod(m), addresses(profile_for(m.version())),
           store(std::filesystem::path(m.data_dir()) / addresses.data_folder, kRac2MaxItemId),
           custom_store(std::filesystem::path(m.data_dir()) / addresses.data_folder / "custom", kRac2MaxItemId),
+          weapon_store(std::filesystem::path(m.data_dir()) / addresses.data_folder / "weapons"),
           banks({}, kRac2MaxItemId) {
         debug_logging = m.setting<bool>("debug_logging");
         const auto count = m.setting<std::string>("wheel_count");
@@ -259,13 +267,9 @@ public:
                      std::to_string(page_index(banks.active_page()) + 1));
         if ((triangle || was_open) && banks.wheel_open() &&
             banks.active_page() != Page::Primary) {
-            auto page = banks.slots(banks.active_page());
-            const auto owned = mod.memory().read<rac2_inventory::Owned>(
-                mod.relocate(addresses.kInventoryOwned));
-            for (auto& item : page) {
-                if (!rac2_inventory::is_owned(owned, item)) item = 0;
-            }
-            if (!project(current, page, status.loads)) {
+            Handles handles{};
+            const auto page = shown_page(banks.active_page(), handles);
+            if (!project(current, page, status.loads, handles)) {
                 banks.close_wheel();
                 if (triangle) banks.open_wheel();
                 return; // preserve native input on a cache mismatch
@@ -281,7 +285,9 @@ public:
         if (!native_wheel_visible(status) && visible_page.load(std::memory_order_relaxed) > 0)
             visible_page.store(0, std::memory_order_relaxed);
         if (handle_close(status, last_triangle, true)) return;
-        restore();
+        // Keep a shown extra page in the slots between pad reports while the wheel is open,
+        // so other mods' ticks (openrac-weapons names and binds custom slots) see that page.
+        if (!(projection_active && banks.wheel_open() && native_wheel_menu(status))) restore();
         if (handle_editor(status, 0, nullptr, 0, false)) return;
         if (!wheel_phase(status)) {
             cancel_wheel(last_l1, last_r1);
@@ -339,8 +345,10 @@ public:
         // Gameplay uses the existing mapped L1/R1 input, so its prompts come
         // from the host. Editor keys are a separate action, not L2/R2 emulation.
         const auto previous=editing && keys ? editor_left.label
+            : editing && sticks_page_editor() ? pad_prompt(OPENRAC_PAD_L3, "L3")
             : pad_prompt(editing ? OPENRAC_PAD_L2 : OPENRAC_PAD_L1, editing ? "L2" : "L1");
         const auto next=editing && keys ? editor_right.label
+            : editing && sticks_page_editor() ? pad_prompt(OPENRAC_PAD_R3, "R3")
             : pad_prompt(editing ? OPENRAC_PAD_R2 : OPENRAC_PAD_R1, editing ? "R2" : "R1");
         const auto message=rac2_keyboard::page_hint(
             static_cast<unsigned>(editing ? -page : page),
@@ -361,6 +369,24 @@ public:
 
     // Native grants must see the canonical slots; inventory sync happens later.
     void before_item_give() { restore(); }
+
+    // openrac-weapons (RAC2 custom weapons), found after every mod loaded. Optional: without it
+    // (or with one older than 0.53.0) custom weapons stay off the extra pages.
+    void link_weapons(const orw_service_v1* service) {
+        if (!service || service->size < offsetof(orw_service_v1, describe) + sizeof(void*) ||
+            !service->count || !service->describe) return;
+        catalog = service;
+        if (service->size < kWeaponSlotCalls || !service->find || !service->slot_weapon ||
+            !service->set_slot_weapon || !service->claim_quick_select) {
+            mod.info("RAC2: openrac-weapons found, but it is older than 0.53.0: "
+                     "its custom weapons stay off the extra wheels");
+            return;
+        }
+        weapons = service;
+        // With one wheel EQS places nothing, so the framework keeps giving weapons a slot.
+        if (banks.page_count() >= 2) weapons->claim_quick_select(1);
+        mod.info("RAC2: openrac-weapons found: custom weapons can go on the extra wheels");
+    }
 
 private:
     // Identify the exact pause editor by its registered input callback,
@@ -406,24 +432,34 @@ private:
         const auto cache = mod.memory().read<Cache>(editor_cache);
         for (std::size_t i = 0; i < result.size(); ++i) {
             result[i] = cache[i].item;
-            if (result[i] < 0 || result[i] > kRac2MaxItemId ||
-                cache[i].icon != icon_for(result[i])) return false;
+            if (result[i] < 0 || result[i] > kRac2MaxItemId) return false;
+            // Each custom weapon's slot shows its own icon, not the item's.
+            if (is_proxy(result[i]) ? cache[i].icon == 0 : cache[i].icon != icon_for(result[i]))
+                return false;
         }
         return true;
     }
 
-    bool write_editor_slots(const Slots& slots) {
+    bool write_editor_slots(const Slots& requested, const Handles& handles) {
         if (!editor_cache || live_cache() != editor_cache ||
-            !valid_game_slots(slots, kRac2MaxItemId)) return false;
+            !valid_game_slots(requested, kRac2MaxItemId)) return false;
         const auto mem = mod.memory();
         auto cache = mem.read<Cache>(editor_cache);
+        auto slots = requested;
         for (std::size_t i = 0; i < slots.size(); ++i) {
-            const auto icon = icon_for(slots[i]);
-            if (slots[i] != 0 && (icon == 0 || icon == 0xEA7E)) return false;
+            std::uint32_t icon = 0;
+            if (is_proxy(slots[i])) {
+                icon = weapon_icon(handles[i]);
+                if (icon == 0) slots[i] = 0;  // not usable now: shown empty
+            } else {
+                icon = icon_for(slots[i]);
+                if (slots[i] != 0 && (icon == 0 || icon == 0xEA7E)) return false;
+            }
             cache[i].item = slots[i];
             cache[i].icon = icon;
         }
         mem.write(editor_cache, cache);
+        tell_weapons(slots, handles);
         return true;
     }
 
@@ -431,8 +467,15 @@ private:
         Slots current{};
         if (!read_editor_slots(current)) return;
         const auto p = page_at(editor_page);
-        if (current == banks.slots(p)) return;
+        // An extra page's custom weapons: the framework knows which one each ring slot shows.
+        WeaponIds ids{};
+        if (editor_page != 0 && weapons) {
+            for (std::size_t i = 0; i < current.size(); ++i)
+                if (is_proxy(current[i])) ids[i] = weapon_id(slot_weapon(static_cast<int>(i)));
+        }
+        if (current == banks.slots(p) && (editor_page == 0 || ids == weapon_ids[editor_page])) return;
         banks.set_page(p, current);
+        if (editor_page != 0) weapon_ids[editor_page] = ids;
         if (editor_page == 0) {
             // Native sync happens on exit. Also keep canonical slots current
             // while editing, so an extra page can never replace them.
@@ -441,7 +484,7 @@ private:
             customised[editor_page] = true;
             dirty_pages[editor_page] = true;
             if (last_save_slot >= 0) {
-                if (custom_store.save(last_save_slot, p, current)) {
+                if (save_page(custom_store, last_save_slot, p)) {
                     dirty_pages[editor_page] = false;
                     if (debug_logging) mod.info("RAC2: saved custom page " + std::to_string(editor_page + 1) +
                              " for layout key " + std::to_string(last_save_slot));
@@ -462,8 +505,9 @@ private:
                 const auto primary = banks.slots(Page::Primary);
                 // Restore primary before the native exit callback syncs
                 // cache -> save slots; also repair a late exit on frame.
-                if (live_cache() == editor_cache) write_editor_slots(primary);
+                if (live_cache() == editor_cache) write_editor_slots(primary, editor_primary_weapons);
                 mod.memory().write(mod.relocate(addresses.kNativeSlots), primary);
+                tell_weapons(primary, editor_primary_weapons);
             }
         }
         editor_active = false;
@@ -486,6 +530,7 @@ private:
         // Native menu mapping does not emit L2/R2 for keyboard input.
         // Add editor-only physical binds to our private held word, never
         // inject them into the native game's report.
+        if (sticks_page_editor()) held = rac2_input::editor_pages_on_sticks(held);
         held=static_cast<std::uint16_t>(held | editor_keyboard_buttons());
         if (!editor_active) {
             cancel_wheel(last_l1, last_r1);
@@ -505,6 +550,7 @@ private:
             editor_loads = status.loads;
             editor_page = 0;
             banks.set_primary(initial);
+            editor_primary_weapons = slot_weapons();
             editor_previous = held;
             if (debug_logging) mod.info("RAC2: native Quick Select editor entered");
         }
@@ -527,7 +573,10 @@ private:
                 const auto count = banks.page_count();
                 const auto next = (editor_page + (left ? count - 1 : 1)) % count;
                 auto slots = banks.slots(page_at(next));
-                if (write_editor_slots(slots)) {
+                // Page 1's custom weapons are the framework's own: keep them for the way back.
+                if (editor_page == 0) editor_primary_weapons = slot_weapons();
+                const auto handles = next == 0 ? editor_primary_weapons : page_weapons(next);
+                if (write_editor_slots(slots, handles)) {
                     editor_page = next;
                     if (debug_logging) mod.info("RAC2: editor page " + std::to_string(next + 1));
                 }
@@ -543,11 +592,13 @@ private:
                         // Native assignment targets cursor+1 (highlight 0
                         // denotes the slot at top-right, gameplay slot 1).
                         slots[static_cast<std::size_t>((cursor + 1) % 8)] = 0;
-                        if (write_editor_slots(slots)) capture_editor();
+                        auto handles = slot_weapons();
+                        handles[static_cast<std::size_t>((cursor + 1) % 8)] = 0;
+                        if (write_editor_slots(slots, handles)) capture_editor();
                     }
                 }
             }
-            consume(report, size, kL2 | kR2 | kSquare);
+            consume(report, size, sticks_page_editor() ? (kL3 | kR3 | kSquare) : (kL2 | kR2 | kSquare));
         }
         visible_page.store(-static_cast<int>(editor_page + 1), std::memory_order_relaxed);
         return true;
@@ -622,12 +673,10 @@ private:
         // even if no further pad report is received.
         if (!projection_active) {
             const auto primary = mem.read<Slots>(mod.relocate(addresses.kNativeSlots));
-            auto page = banks.slots(banks.active_page());
-            const auto owned = mem.read<rac2_inventory::Owned>(mod.relocate(addresses.kInventoryOwned));
-            for (auto& item : page)
-                if (!rac2_inventory::is_owned(owned, item)) item = 0;
+            Handles handles{};
+            const auto page = shown_page(banks.active_page(), handles);
             if (!valid_game_slots(primary, kRac2MaxItemId) ||
-                !project(primary, page, status.loads)) {
+                !project(primary, page, status.loads, handles)) {
                 mod.warn("RAC2: unable to retain closing projection");
                 cancel_wheel(last_l1, last_r1);
                 return true;
@@ -722,6 +771,9 @@ private:
             const auto icon = icon_for(id);
             if (icon == 0 || icon == 0xEA7E) eligible[static_cast<std::size_t>(id)] = 0;
         }
+        // The framework's item stands for its custom weapons: never a stock item to add.
+        const auto px = proxy();
+        if (px > 0) eligible[static_cast<std::size_t>(px)] = 0;
         if (!logged_inventory && std::any_of(primary.begin(), primary.end(),
                                               [](auto item) { return item != 0; })) {
             std::string ids;
@@ -741,7 +793,27 @@ private:
                 if (debug_logging) mod.info("RAC2: initial raw inventory list:" + raw);
             }
         }
-        const auto changed = rac2_inventory::fill_owned_pages(banks, order, eligible, customised);
+        auto changed = rac2_inventory::fill_owned_pages(banks, order, eligible, customised);
+        if (weapons && px > 0) {
+            const auto tidied = rac2_inventory::tidy_weapon_ids(banks, weapon_ids, px);
+            std::vector<std::string> candidates, listed;
+            const auto count = weapons->count();
+            for (std::uint32_t h = 1; h <= count; ++h) {
+                orw_catalog_entry e{};
+                e.size = sizeof e;
+                if (weapons->describe(h, &e) == ORW_OK && e.available && e.id &&
+                    WeaponIdStore::valid_id(e.id)) candidates.emplace_back(e.id);
+            }
+            for (std::size_t i = 0; i < primary.size(); ++i)
+                if (primary[i] == px) listed.push_back(weapon_id(slot_weapon(static_cast<int>(i))));
+            const auto placed = rac2_inventory::fill_custom_pages(banks, weapon_ids, candidates,
+                                                                   listed, px, customised);
+            for (std::size_t p = 1; p < kMaxPages; ++p) {
+                if (placed[p] && debug_logging)
+                    mod.info("RAC2: custom weapon put on wheel " + std::to_string(p + 1));
+                changed[p] = changed[p] || tidied[p] || placed[p];
+            }
+        }
         for (std::size_t p = 1; p < banks.page_count(); ++p) {
             if (changed[p]) {
                 dirty_pages[p] = true;
@@ -752,7 +824,7 @@ private:
             }
             if (!dirty_pages[p] || last_save_slot < 0) continue;
             auto& destination = customised[p] ? custom_store : store;
-            if (destination.save(last_save_slot, page_at(p), banks.slots(page_at(p)))) {
+            if (save_page(destination, last_save_slot, page_at(p))) {
                 dirty_pages[p] = false;
                 if (debug_logging) mod.info("RAC2: saved populated extra wheel " + std::to_string(p + 1));
             } else if (!warned_store) {
@@ -793,7 +865,7 @@ private:
             for (std::size_t p = 1; p < kMaxPages; ++p) {
                 if (!dirty_pages[p]) continue;
                 auto& destination = customised[p] ? custom_store : store;
-                if (!destination.save(last_save_slot, page_at(p), banks.slots(page_at(p))))
+                if (!save_page(destination, last_save_slot, page_at(p)))
                     mod.warn("RAC2: could not flush old layout page " + std::to_string(p + 1));
             }
         }
@@ -811,7 +883,9 @@ private:
             const auto custom = custom_store.load(slot, page_at(p));
             customised[p] = custom.has_value();
             banks.set_page(page_at(p), custom.value_or(store.load(slot, page_at(p)).value_or(Slots{})));
+            weapon_ids[p] = weapon_store.load(slot, page_at(p)).value_or(WeaponIds{});
         }
+        place_weapon_ids();
         banks.close_wheel();
         visible_page.store(0, std::memory_order_relaxed);
         if (slot < 0) mod.info("RAC2: no confirmed save slot; extra pages are session-only");
@@ -864,7 +938,8 @@ private:
         return mem.read<std::uint16_t>(records + mapping * kRecordStride + 0x3C);
     }
 
-    bool project(const Slots& primary, const Slots& secondary, std::uint32_t loads) {
+    bool project(const Slots& primary, const Slots& secondary, std::uint32_t loads,
+                 const Handles& handles) {
         if (!valid_game_slots(secondary, kRac2MaxItemId)) return false;
         const auto mem = mod.memory();
         const auto cache_addr = live_cache();
@@ -881,8 +956,10 @@ private:
         bool good = false;
         for (std::size_t i = 0; i < primary.size(); ++i) {
             const auto expected = icon_for(primary[i]);
-            if (cache[i].item != primary[i] ||
-                cache[i].icon != expected || (primary[i] != 0 && expected == 0)) {
+            // A custom weapon's slot shows its own icon (the framework sets it): any icon will do.
+            const bool icon_ok = is_proxy(primary[i]) ? cache[i].icon != 0
+                : cache[i].icon == expected && (primary[i] == 0 || expected != 0);
+            if (cache[i].item != primary[i] || !icon_ok) {
                 if (!warned_cache) {
                     mod.warn("RAC2 HUD cache mismatch at slot " + std::to_string(i) +
                              ": native item " + std::to_string(primary[i]) +
@@ -903,7 +980,8 @@ private:
         auto replacement = cache;
         for (std::size_t i = 0; i < secondary.size(); ++i) {
             replacement[i].item = secondary[i];
-            replacement[i].icon = icon_for(secondary[i]);
+            replacement[i].icon = is_proxy(secondary[i]) ? weapon_icon(handles[i])
+                                                         : icon_for(secondary[i]);
             if (secondary[i] != 0 && replacement[i].icon == 0) {
                 if (!warned_cache) {
                     warned_cache = true;
@@ -913,6 +991,7 @@ private:
             }
         }
         previous_slots = primary;
+        previous_weapons = slot_weapons();
         previous_cache = cache;
         published_slots = secondary;
         published_cache = replacement;
@@ -921,6 +1000,7 @@ private:
         projected_loads = loads;
         mem.write(projected_slots, secondary);
         mem.write(cache_addr, replacement);
+        tell_weapons(secondary, handles);
         projection_active = true;
         if (warned_cache || !logged_projection) {
             if (debug_logging) mod.info("RAC2: native HUD cache matched at " + std::to_string(cache_addr) +
@@ -938,15 +1018,18 @@ private:
         // Undo fields still carrying the projection, not native changes.
         auto slots = mem.read<Slots>(projected_slots);
         for (std::size_t i = 0; i < slots.size(); ++i) {
-            if (slots[i] == published_slots[i]) slots[i] = previous_slots[i];
+            if (slots[i] != published_slots[i]) continue;
+            slots[i] = previous_slots[i];
+            set_slot_weapon(static_cast<int>(i), previous_weapons[i]);
         }
         mem.write(projected_slots, slots);
         // Overlay memory can be replaced by a level load.
         if (mod.loaded_level() < 0 || mod.play_status().loads != projected_loads) return;
         auto cache = mem.read<Cache>(projected_cache);
         for (std::size_t i = 0; i < cache.size(); ++i) {
+            // The framework may give a custom weapon's slot its icon again: the item decides.
             if (cache[i].item == published_cache[i].item &&
-                cache[i].icon == published_cache[i].icon) {
+                (is_proxy(cache[i].item) || cache[i].icon == published_cache[i].icon)) {
                 cache[i].item = previous_cache[i].item;
                 cache[i].icon = previous_cache[i].icon;
             }
@@ -954,10 +1037,117 @@ private:
         mem.write(projected_cache, cache);
     }
 
+    // ---- openrac-weapons (optional) ----
+    // The native item every custom weapon shows as (33 on RAC2), or -1 without the framework.
+    std::int32_t proxy() const {
+        if (proxy_item > 0 || !catalog || catalog->count() == 0) return proxy_item;
+        orw_catalog_entry e{};
+        e.size = sizeof e;
+        if (catalog->describe(1, &e) == ORW_OK && e.item > 0 && e.item <= kRac2MaxItemId)
+            proxy_item = e.item;
+        return proxy_item;
+    }
+    // With openrac-weapons linked its Weapons grid owns L2/R2 in the editor: EQS uses L3/R3.
+    bool sticks_page_editor() const { return weapons != nullptr; }
+    bool is_proxy(std::int32_t item) const { return item > 0 && catalog && item == proxy(); }
+    std::uint32_t weapon_handle(const std::string& id) const {
+        std::uint32_t h = 0;
+        if (!weapons || id.empty() || weapons->find(id.c_str(), &h) != ORW_OK) return 0;
+        return h;
+    }
+    std::string weapon_id(std::uint32_t h) const {
+        orw_catalog_entry e{};
+        e.size = sizeof e;
+        if (!weapons || h == 0 || weapons->describe(h, &e) != ORW_OK || !e.id) return {};
+        return e.id;
+    }
+    // The icon a usable custom weapon is shown with on this level; 0 when it can't be shown.
+    std::uint32_t weapon_icon(std::uint32_t h) const {
+        orw_catalog_entry e{};
+        e.size = sizeof e;
+        if (!weapons || h == 0 || weapons->describe(h, &e) != ORW_OK || !e.available) return 0;
+        if (e.icon != 0 && e.icon != 0xEA7E) return e.icon;
+        const auto fallback = icon_for(proxy());
+        return fallback == 0xEA7E ? 0 : fallback;
+    }
+    std::uint32_t slot_weapon(int slot) const {
+        std::uint32_t h = 0;
+        if (!weapons || weapons->slot_weapon(slot, &h) != ORW_OK) return 0;
+        return h;
+    }
+    Handles slot_weapons() const {
+        Handles out{};
+        for (std::size_t i = 0; i < out.size(); ++i) out[i] = slot_weapon(static_cast<int>(i));
+        return out;
+    }
+    void set_slot_weapon(int slot, std::uint32_t h) const {
+        if (!weapons) return;
+        if (weapons->set_slot_weapon(slot, h) != ORW_OK && h != 0) weapons->set_slot_weapon(slot, 0);
+    }
+    // Tells the framework which custom weapon each slot now stands for (after writing them).
+    void tell_weapons(const Slots& slots, const Handles& handles) {
+        if (!weapons) return;
+        for (std::size_t i = 0; i < slots.size(); ++i)
+            set_slot_weapon(static_cast<int>(i), is_proxy(slots[i]) ? handles[i] : 0);
+    }
+    Handles page_weapons(std::size_t p) const {
+        Handles out{};
+        for (std::size_t i = 0; i < out.size(); ++i) out[i] = weapon_handle(weapon_ids[p][i]);
+        return out;
+    }
+    // A page as the wheel may show it: items not owned, and custom weapons not usable, empty.
+    Slots shown_page(Page p, Handles& handles) {
+        auto page = banks.slots(p);
+        handles = page_weapons(page_index(p));
+        const auto owned = mod.memory().read<rac2_inventory::Owned>(
+            mod.relocate(addresses.kInventoryOwned));
+        for (std::size_t i = 0; i < page.size(); ++i) {
+            if (is_proxy(page[i])) {
+                if (weapon_icon(handles[i]) == 0) page[i] = 0;
+            } else if (!rac2_inventory::is_owned(owned, page[i])) {
+                page[i] = 0;
+            }
+            if (!is_proxy(page[i])) handles[i] = 0;
+        }
+        return page;
+    }
+    // A save's ids go back into empty slots of their pages (EQS saves 0 there).
+    void place_weapon_ids() {
+        const auto px = proxy();
+        if (!weapons || px <= 0) return;
+        for (std::size_t p = 1; p < kMaxPages; ++p) {
+            for (std::size_t i = 0; i < 8; ++i) {
+                auto& id = weapon_ids[p][i];
+                if (id.empty()) continue;
+                const auto item = banks.slots(page_at(p))[i];
+                if (item == 0) banks.set_slot(page_at(p), i, px);
+                else if (item != px) id.clear();
+            }
+        }
+    }
+    // Saves a page's items (custom weapons as 0) and, with the framework, its weapon ids.
+    bool save_page(SlotStore& destination, int slot, Page p) {
+        const auto index = page_index(p);
+        if (!destination.save(slot, p, rac2_inventory::items_to_save(banks.slots(p), proxy())))
+            return false;
+        if (weapons && !weapon_store.save(slot, p, weapon_ids[index]) && !warned_weapon_store) {
+            warned_weapon_store = true;
+            mod.warn("RAC2: could not save custom weapon ids for wheel " + std::to_string(index + 1));
+        }
+        return true;
+    }
+
     openrac::Mod& mod;
     const AddressProfile& addresses;
     SlotStore store;
     SlotStore custom_store;
+    WeaponIdStore weapon_store;
+    const orw_service_v1* catalog = nullptr;  // any openrac-weapons service v1
+    const orw_service_v1* weapons = nullptr;  // one with the quick select calls (0.53.0+)
+    mutable std::int32_t proxy_item = -1;  // found once the framework has a weapon
+    rac2_inventory::PageWeaponIds weapon_ids{};
+    Handles previous_weapons{}, editor_primary_weapons{};
+    bool warned_weapon_store = false;
     Banks banks;
     bool debug_logging = false;
     KeyBindings editor_left, editor_right, editor_clear;
@@ -1012,7 +1202,13 @@ void load_rac2(openrac::Mod& mod) {
             r.before_item_give();
             original(item);
         });
-    mod.info("Expanded Quick Select 2.0.2: RAC2 Quick Select enabled (disc " +
+    // Optional: openrac-weapons' custom weapons on the extra wheels. Either mod works alone.
+    if (mod.has_services()) {
+        mod.on_mods_loaded([&r, &mod]() {
+            r.link_weapons(mod.service<orw_service_v1>(ORW_SERVICE_NAME, ORW_SERVICE_VERSION));
+        });
+    }
+    mod.info("Expanded Quick Select 2.1.0: RAC2 Quick Select enabled (disc " +
              std::string(mod.version()) + ")");
 }
 } // namespace expanded_quick_select

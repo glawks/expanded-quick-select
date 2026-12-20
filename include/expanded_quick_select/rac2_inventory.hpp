@@ -1,8 +1,11 @@
 #pragma once
 #include "expanded_quick_select/banks.hpp"
+#include "expanded_quick_select/slot_store.hpp"
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace expanded_quick_select::rac2_inventory {
 inline constexpr std::int32_t kMaxItemId = 55;
@@ -47,5 +50,66 @@ inline Changed fill_owned_pages(Banks& banks, const Order& order,
         }
     }
     return changed;
+}
+
+// Framework custom weapons (openrac-weapons): every one shows as the same native item
+// (`proxy`), so pages 2..8 keep each slot's weapon id beside the item.
+using PageWeaponIds = std::array<WeaponIds, kMaxPages>;
+
+// Drops ids whose slot no longer holds the proxy (the player put something else there),
+// and empties proxy slots without an id. True if anything changed on page p.
+inline Changed tidy_weapon_ids(Banks& banks, PageWeaponIds& ids, std::int32_t proxy) noexcept {
+    Changed changed{};
+    for (std::size_t p = 1; p < kMaxPages; ++p) {
+        for (std::size_t i = 0; i < 8; ++i) {
+            const auto item = banks.slots(page_at(p))[i];
+            if (item == proxy && proxy > 0 && ids[p][i].empty()) {
+                banks.set_slot(page_at(p), i, 0);
+                changed[p] = true;
+            } else if (item != proxy && !ids[p][i].empty()) {
+                ids[p][i].clear();
+                changed[p] = true;
+            }
+        }
+    }
+    return changed;
+}
+
+// `candidates`: ids of the owned, usable custom weapons, in registration order. `listed`: ids
+// already in a slot anywhere (page 1 too). Each other candidate goes into the first empty slot
+// of an extra page the player has not customised, as fill_owned_pages does for stock items.
+inline Changed fill_custom_pages(Banks& banks, PageWeaponIds& ids,
+                                 const std::vector<std::string>& candidates,
+                                 std::vector<std::string> listed, std::int32_t proxy,
+                                 const Changed& customised = {}) {
+    Changed changed{};
+    if (proxy <= 0) return changed;
+    for (std::size_t p = 1; p < banks.page_count(); ++p)
+        for (const auto& id : ids[p]) if (!id.empty()) listed.push_back(id);
+    for (const auto& id : candidates) {
+        if (id.empty() || std::find(listed.begin(), listed.end(), id) != listed.end()) continue;
+        for (std::size_t p = 1; p < banks.page_count(); ++p) {
+            if (customised[p]) continue;
+            const auto& slots = banks.slots(page_at(p));
+            const auto empty = std::find(slots.begin(), slots.end(), 0);
+            if (empty == slots.end()) continue;
+            const auto i = static_cast<std::size_t>(empty - slots.begin());
+            if (banks.set_slot(page_at(p), i, proxy)) {
+                ids[p][i] = id;
+                changed[p] = true;
+                listed.push_back(id);
+            }
+            break;
+        }
+    }
+    return changed;
+}
+
+// The items to save for a page: the proxy is written as 0 (its id goes in the id file).
+inline Slots items_to_save(const Slots& slots, std::int32_t proxy) noexcept {
+    auto out = slots;
+    if (proxy > 0)
+        for (auto& item : out) if (item == proxy) item = 0;
+    return out;
 }
 } // namespace expanded_quick_select::rac2_inventory
