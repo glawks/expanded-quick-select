@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.1
+## 2.1.1 (20 Dec 2026)
 
 - RAC2: finds the custom weapon framework under its new name, Custom Weapon Framework (mod id `custom-weapon-framework`, service `custom-weapon-framework/registry`, 0.57.0 or newer), and still finds the older `openrac-weapons` builds (0.53.0 to 0.56).
 
