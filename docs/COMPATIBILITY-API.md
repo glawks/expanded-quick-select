@@ -70,3 +70,28 @@ EQS's new interop on every operating system or RAC1 PAL.
 ## EQS 2.0 wheel-owner service (RAC1)
 
 The read-only API above remains available. Separately, EQS provides `expanded-quick-select/wheel-page` version 1 and discovers `weapon-wheel-pause/eqs-wheel-owner` version 1 using OpenRAC API 1.42. See `include/expanded_quick_select/wheel_bridge.h`. Both services are discovered after mod loading. This replaces the old Windows DLL-only wheel bridge, not the read-only API. Both compatible mods are required for this optional integration; either works alone. Tested in both load orders on Windows NTSC-U; other platforms need in-game testing.
+
+## Custom Weapon Framework custom weapons (RAC2, 2.1.0+)
+
+EQS optionally uses the Custom Weapon Framework's service, `custom-weapon-framework/registry` version 1
+(framework 0.57.0+; 2.1.1+ also falls back to the old name `openrac-weapons/registry` of framework
+0.53 to 0.56)
+(header copied into `include/openrac-weapons/service.h`, MIT). It looks the service up in
+`on_mods_loaded` and uses it only if the table is large enough for the quick select calls added in
+openrac-weapons 0.53.0 (`slot_weapon`, `set_slot_weapon`, `claim_quick_select`). Neither mod
+requires the other.
+
+- Every custom weapon shows in the game as the same item, the catalog's `item` (33). EQS never
+  adds that item as a stock weapon. It also accepts any icon on a slot holding it, because the
+  framework gives each slot its own weapon's icon.
+- With two or more wheels, EQS calls `claim_quick_select(1)`. The framework then stops putting
+  newly bought weapons on wheel 1, and EQS places owned custom weapons on wheels 2-8 instead (in
+  registration order, only on wheels the player hasn't customised, and never twice).
+- Whenever EQS writes a page into the 8 native slots (the gameplay wheel, the editor's ring), it
+  calls `set_slot_weapon(slot, weapon)` for each slot. It does the same when it puts wheel 1
+  back, using `slot_weapon` values it read before swapping. The framework uses that map to bind,
+  name, colour and equip each slot. It reads the slot the wheel closed on from the map as it was
+  on the previous tick, because EQS puts wheel 1 back as the wheel closes.
+- Wheel 1's custom weapons stay in the framework's own save data. Wheels 2-8 keep each custom
+  weapon's id in `weapons/save-slot-N-page-M.txt` (`EQSW1`, then 8 lines). The wheel's item file
+  keeps 0 in that slot.
