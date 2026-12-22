@@ -276,7 +276,7 @@ jobs:
 
           **Install:** Add the combined `expanded-quick-select-{version}.zip` to the OpenRAC launcher or install from this repository URL.
 
-          **New in 2.1.1:** RAC2 finds the custom weapon framework under its new name, Custom Weapon Framework (`custom-weapon-framework`, 0.57.0+), and still finds older `openrac-weapons` builds (0.53.0+). With it, owned custom weapons fill wheels 2-8, can be picked and edited there, and are saved by id. Neither mod requires the other.
+          **New in 2.1.2:** In RAC1, "Use in-game font for page label" now draws the label under the weapon wheel with the game's small HUD font instead of the large one, so HD GUI texture packs that replace the small font texture apply to it.
 
           **Controls:** L1/R1 in gameplay; L2/R2 in the editor (RAC2 with the Custom Weapon Framework: L3/R3, as L2/R2 page its Weapons grid). RAC2 keyboard editor: Z/X change pages, Delete clears the highlighted slot (configurable). Install and enable EQS in each supported game separately.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.1.2 (22 Dec 2026)
+
+- RAC1: with "Use in-game font for page label" on, the gameplay page label now uses the game's small HUD font instead of the large one, so HD GUI texture packs that replace the small font texture apply to it. Paused or menu views keep the previous full-size fallback.
+
 ## 2.1.1 (20 Dec 2026)
 
 - RAC2: finds the custom weapon framework under its new name, Custom Weapon Framework (mod id `custom-weapon-framework`, service `custom-weapon-framework/registry`, 0.57.0 or newer), and still finds the older `openrac-weapons` builds (0.53.0 to 0.56).

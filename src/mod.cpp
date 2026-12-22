@@ -9,6 +9,7 @@
 #include "expanded_quick_select/wheel_bridge.h"
 #include "overlay_label.hpp"
 #include <atomic>
+#include <cstdio>
 #include <algorithm>
 #include <cmath>
 #include "expanded_quick_select/hud_icon_compat.hpp"
@@ -41,6 +42,13 @@ struct HudEntry {
     std::int32_t item;
 };
 static_assert(sizeof(HudEntry) == 28, "RAC1 HUD entry layout changed");
+
+// Small native-font label: the game's own small HUD font (its smaller font
+// texture, so HD texture packs that replace it apply), at its native scale.
+constexpr float kSmallLabelScale = 1.0f;
+// Centre the line where the Oxanium label sat: its top 22 px below the
+// print position, plus half of the small font's ~22 px line.
+constexpr float kSmallLabelDrop = 33.0f;
 
 struct Runtime {
     explicit Runtime(openrac::Mod& m)
@@ -79,6 +87,9 @@ struct Runtime {
     bool hud_unavailable_logged = false;
     bool external_wheel = false;
     std::size_t pending_page_count = 0;
+    // Frames since the small native-font HUD label was last set; the label
+    // is removed once the wheel stops drawing it.
+    int hud_label_age = -1;
     // Draw the gameplay page label with the game's text instead of Oxanium.
     std::atomic<bool> native_font{false};
     eqs::OverlayLabel overlay_label;
@@ -139,6 +150,48 @@ struct Runtime {
         return overlay_label.publish(static_cast<float>(x),y*sy,fade,
             eqs::gameplay_page_hint(banks.active_page(),banks.page_count()));
     }
+    // The in-game font option: draw with the game's small HUD font texture. OpenRAC hides HUD lines under menus, so this
+    // is used only during play; otherwise the full-size print fallback runs.
+    bool publish_small_native_label(int x, int y, unsigned fade, const std::string& message) {
+        const auto phase = mod.play_status().phase;
+        if (phase != OPENRAC_PLAY_PLAYING) {
+            log_label_path("native print (play phase " + std::to_string(phase) + ")");
+            return false;
+        }
+        const auto lines = mod.memory().read<std::int32_t>(mod.relocate(shift ? 0x0013E504u : 0x0013E604u));
+        const float screen_h = (lines == 448 || lines == 512) ? static_cast<float>(lines) : 448.f;
+        openrac_hud_text line{};
+        std::snprintf(line.text, sizeof line.text, "%s", message.c_str());
+        line.x = std::clamp(static_cast<float>(x) / 512.f, 0.f, 1.f);
+        line.y = std::clamp((static_cast<float>(y) + kSmallLabelDrop) / screen_h, 0.f, 1.f);
+        line.scale = kSmallLabelScale;
+        const auto alpha = static_cast<std::uint8_t>((fade * 255u + 4u) / 8u);
+        line.rgba[0] = line.rgba[1] = line.rgba[2] = 0xf0;
+        line.rgba[3] = alpha;
+        line.flags = OPENRAC_HUD_SMALL | OPENRAC_HUD_SHADOW;
+        if (!mod.hud_text_set({line})) {
+            log_label_path("native print (hud_text_set refused)");
+            return false;
+        }
+        log_label_path("small HUD font");
+        hud_label_age = 0;
+        return true;
+    }
+    std::string label_path_logged;
+    // Logged once per change so testers can report which renderer was used.
+    void log_label_path(const std::string& path) {
+        if (label_path_logged == path) return;
+        label_path_logged = path;
+        mod.info("EQS: in-game font page label drawn with " + path);
+    }
+    void age_small_native_label() {
+        if (hud_label_age < 0) return;
+        // Allow a frame of slack between the HUD draw and the frame callback.
+        if (++hud_label_age > 2 || !native_font) {
+            mod.hud_text_set({});
+            hud_label_age = -1;
+        }
+    }
     void draw_gameplay_hint(std::uint32_t selector) {
         if (!banks.wheel_open() || selector == 0) { overlay_label.clear(); return; }
         const bool ntsc = shift != 0;
@@ -190,6 +243,7 @@ struct Runtime {
         }
         overlay_label.clear();
         const std::string message = eqs::gameplay_page_hint(banks.active_page(), banks.page_count());
+        if (native_font && publish_small_native_label(x, y, fade, message)) return;
         const openrac::StackFrame frame(mod, static_cast<std::uint32_t>(message.size() + 1));
         std::memcpy(mem.pointer(frame.address()), message.c_str(), message.size() + 1);
         const auto alpha = static_cast<unsigned long long>(fade * 16u) << 24;
@@ -557,6 +611,7 @@ void load(openrac::Mod& mod) {
     }
     mod.on_frame([&r]() {
         r.apply_pending_page_count();
+        r.age_small_native_label();
         const auto status=r.mod.play_status();
         if (!r.banks.wheel_open() || r.editor.active() ||
             (status.phase!=OPENRAC_PLAY_PLAYING && status.phase!=OPENRAC_PLAY_MENU)) r.overlay_label.clear();
